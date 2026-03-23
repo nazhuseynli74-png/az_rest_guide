@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>271729728864-cnmnmb3fhfnu16sqn9s3abibhnv964ks.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.271729728864-cnmnmb3fhfnu16sqn9s3abibhnv964ks</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>271729728864-f781f5n3cqe5c6g7eg597g12qen078pc.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyDqvSILsYYxCrLeI-_f0pNMIE2iYMerlhE</string>
+	<key>GCM_SENDER_ID</key>
+	<string>271729728864</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.example.azRestGuide</string>
+	<key>PROJECT_ID</key>
+	<string>azrestguide</string>
+	<key>STORAGE_BUCKET</key>
+	<string>azrestguide.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:271729728864:ios:0c4252e8bf0fc0ef5b9205</string>
+</dict>
+</plist>

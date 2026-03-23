@@ -1,0 +1,350 @@
+[
+  {
+    "id": "bak-xazina",
+    "city": "Baki",
+    "district": "Narimanov",
+    "name": "Xezina Tendir Restorani",
+    "category": "Enenavi Azerbaycan",
+    "environment": "Ailevi",
+    "description": "Nefis tendir coryekleri ve qurudulmus sirniyyatlarla taninan mekandir; rustik atmosfer zengin aile menyusuna uygundur.",
+    "priceRange": "25-40 AZN",
+    "hasLiveMusic": true,
+    "isOutdoor": false,
+    "isOpen": true,
+    "availability": {
+      "18:00": true,
+      "19:00": false,
+      "20:30": true
+    },
+    "latitude": 40.3905,
+    "longitude": 49.8671,
+    "menu": [
+      {
+        "name": "Tendir kababi",
+        "description": "Qaraciyer ve etden hazirlanan aile porsiyasi",
+        "price": 24.0
+      },
+      {
+        "name": "Qizardilmis baliq",
+        "description": "Xazar tendirinden cixmis teze baliq",
+        "price": 32.0
+      },
+      {
+        "name": "Mecuze plovu",
+        "description": "Sud ile qaynadilan duyu, suyud ve qoz",
+        "price": 18.0
+      }
+    ],
+    "images": [
+      "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&fit=crop&w=900&q=80"
+    ],
+    "address": "Narimanov rayonu, Semed Vurgun kuc. 12",
+    "phone": "+994 50 123 45 67",
+    "website": "https://xezinaresto.az",
+    "instagram": "https://instagram.com/xezinaresto",
+    "email": "info@xezinaresto.az",
+    "openingTime": "09:00",
+    "closingTime": "23:00",
+    "campaigns": [
+      {
+        "title": "20% endirim",
+        "description": "Butun special menyulara 20% endirim.",
+        "discountPercent": 20
+      },
+      {
+        "title": "Happy hour",
+        "description": "Kokteyllere 19:00-21:00 arasi ozel qiymet.",
+        "isHappyHour": true
+      }
+    ],
+    "rating": 4.5,
+    "reviewCount": 2,
+    "reviews": [
+      {
+        "reviewer": "Aysu",
+        "comment": "Tendiri cox lezzetli idi.",
+        "rating": 5,
+        "createdAt": "2025-02-20T18:00:00Z"
+      },
+      {
+        "reviewer": "Orxan",
+        "comment": "Servis suretli, qiymet munasibdir.",
+        "rating": 4,
+        "createdAt": "2025-01-12T20:00:00Z"
+      }
+    ],
+    "qrMenuUrl": "https://xezinaresto.az/menu"
+  },
+  {
+    "id": "bak-seafront",
+    "city": "Seki",
+    "district": "Iceri Seher",
+    "name": "Sea Breeze Lounge",
+    "category": "Deniz mehsullari · Beynelxalq",
+    "environment": "Club",
+    "description": "Kristal deniz menzeresi ile modern dad kombinasiyasi; kokteyller ve sef menyusu yarar.",
+    "priceRange": "40-70 AZN",
+    "hasLiveMusic": true,
+    "isOutdoor": true,
+    "isOpen": true,
+    "availability": {
+      "18:00": true,
+      "19:00": true,
+      "20:30": false
+    },
+    "latitude": 40.3667,
+    "longitude": 49.8202,
+    "menu": [
+      {
+        "name": "Lobster ravioli",
+        "description": "Qirmizi sarab sousunda",
+        "price": 45.5
+      },
+      {
+        "name": "Atlantik salmon",
+        "description": "Qirmizi bib?r puresi ile",
+        "price": 38.0
+      },
+      {
+        "name": "Mersedes kokteyli",
+        "description": "Itrli limonad ve kin likoru",
+        "price": 12.0
+      }
+    ],
+    "images": [
+      "https://images.unsplash.com/photo-1481399382655-978d1f4dfaa1?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=900&q=80"
+    ],
+    "address": "Iceri Seher, Tarix muzeyi yani 102",
+    "phone": "+994 12 555 33 44",
+    "website": "https://seabreeze.az",
+    "instagram": "https://instagram.com/seabreeze",
+    "email": "hello@seabreeze.az",
+    "openingTime": "09:00",
+    "closingTime": "23:00",
+    "campaigns": [
+      {
+        "title": "Happy hour",
+        "description": "Canli musiqi zamani 18:00-20:00 arasi endirim.",
+        "isHappyHour": true
+      }
+    ],
+    "rating": 4.5,
+    "reviewCount": 2,
+    "reviews": [
+      {
+        "reviewer": "Leyla",
+        "comment": "Kokteyller ela idi.",
+        "rating": 5,
+        "createdAt": "2025-02-18T21:30:00Z"
+      },
+      {
+        "reviewer": "Resad",
+        "comment": "Musiqi munasib.",
+        "rating": 4,
+        "createdAt": "2025-02-14T22:00:00Z"
+      }
+    ],
+    "qrMenuUrl": "https://seabreeze.az/menu"
+  },
+  {
+    "id": "ganja-goygol",
+    "city": "Gence",
+    "district": "Nizami",
+    "name": "Goygol Qonaq Evi",
+    "category": "Regional tamlar",
+    "environment": "Ailevi",
+    "description": "Gence metbexinin qeyri-adi dadlari ve yerli bagcalarin mahsullari ile hazirlanmis menyu; apreldende canli musiqi movcuddur.",
+    "priceRange": "20-35 AZN",
+    "hasLiveMusic": true,
+    "isOutdoor": true,
+    "isOpen": false,
+    "availability": {
+      "18:00": false,
+      "19:00": false,
+      "20:30": false
+    },
+    "latitude": 40.682,
+    "longitude": 46.36,
+    "menu": [
+      {
+        "name": "Gence kababi",
+        "description": "Qarisiq et ve secilmis suyud",
+        "price": 22.0
+      },
+      {
+        "name": "Qayinana plovu",
+        "description": "Coruk duzu ve yeni uzum",
+        "price": 16.0
+      },
+      {
+        "name": "Goycay cayi",
+        "description": "Steeped cay yarpaqlari ile",
+        "price": 4.5
+      }
+    ],
+    "images": [
+      "https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1506354666786-959d6d497f1a?auto=format&fit=crop&w=900&q=80"
+    ],
+    "address": "Gence, Semsi Bedelbayli kuc. 3",
+    "phone": "+994 24 299 20 01",
+    "website": "https://goygolhouse.az",
+    "instagram": "https://instagram.com/goygolhouse",
+    "email": "reservations@goygol.az",
+    "openingTime": "09:00",
+    "closingTime": "23:00",
+    "campaigns": [
+      {
+        "title": "20% endirim",
+        "description": "Axsam yemeklerinde klasik menyuya 20% endirim.",
+        "discountPercent": 20
+      }
+    ],
+    "rating": 5.0,
+    "reviewCount": 1,
+    "reviews": [
+      {
+        "reviewer": "Nigar",
+        "comment": "Tarixi ab-hava, dadli kabablar.",
+        "rating": 5,
+        "createdAt": "2025-02-05T19:45:00Z"
+      }
+    ],
+    "qrMenuUrl": "https://goygolhouse.az/menu"
+  },
+  {
+    "id": "sumgait-molokan",
+    "city": "Sumgait",
+    "district": "16-ci mikrorayon",
+    "name": "Molokan Bag Restorani",
+    "category": "Acig hava · Grill",
+    "environment": "Acig hava",
+    "description": "Dervis bagcasinda tikilmis taxta kabin, gril ustune qoyulmus teze terevez ve yengul sarablar teklif edir.",
+    "priceRange": "18-30 AZN",
+    "hasLiveMusic": false,
+    "isOutdoor": true,
+    "isOpen": true,
+    "availability": {
+      "18:00": true,
+      "19:00": true,
+      "20:30": true
+    },
+    "latitude": 41.1667,
+    "longitude": 47.2486,
+    "menu": [
+      {
+        "name": "Grilde toyuq",
+        "description": "Suyudlu terci",
+        "price": 19.0
+      },
+      {
+        "name": "Sampinyon qovurmasi",
+        "description": "Kere yagi ve sarimsaq",
+        "price": 12.0
+      },
+      {
+        "name": "Terxun limonadi",
+        "description": "Teze otlar ile",
+        "price": 6.5
+      }
+    ],
+    "images": [
+      "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=900&q=80"
+    ],
+    "address": "Sumgait, Heydar Aliyev prospekti 3",
+    "phone": "+994 12 463 10 00",
+    "website": "https://molokanbag.az",
+    "instagram": "https://instagram.com/molokanbag",
+    "email": "molokan@sumgait.az",
+    "openingTime": "09:00",
+    "closingTime": "23:00",
+    "campaigns": [
+      {
+        "title": "Bahcada Happy hour",
+        "description": "Yay saatlarinda kokteyllere 15% endirim.",
+        "discountPercent": 15,
+        "isHappyHour": true
+      }
+    ],
+    "rating": 4.0,
+    "reviewCount": 1,
+    "reviews": [
+      {
+        "reviewer": "Buxtiyar",
+        "comment": "El isi gril yemekleri gozel idi.",
+        "rating": 4,
+        "createdAt": "2025-01-30T18:45:00Z"
+      }
+    ],
+    "qrMenuUrl": "https://molokanbag.az/menu"
+  },
+  {
+    "id": "sheki-xan",
+    "city": "Saki",
+    "district": "Iceri Saki",
+    "name": "Saki Xan Sarayi",
+    "category": "Tarixi ziyafet",
+    "environment": "Ailevi",
+    "description": "Balaca qonaqxanada orta esrler arxitekturasi ve metbexi; paxlava ve dovga desti ile un qazanir.",
+    "priceRange": "15-28 AZN",
+    "hasLiveMusic": false,
+    "isOutdoor": false,
+    "isOpen": true,
+    "availability": {
+      "18:00": true,
+      "19:00": true,
+      "20:30": true
+    },
+    "latitude": 41.1986,
+    "longitude": 47.1712,
+    "menu": [
+      {
+        "name": "Dovga",
+        "description": "Qatiq ve yulaf ile",
+        "price": 11.0
+      },
+      {
+        "name": "Paxlava sirniyyati",
+        "description": "Qoz ve bal ile",
+        "price": 9.5
+      },
+      {
+        "name": "Saki cay desti",
+        "description": "Nane ve tursulu kartof ile",
+        "price": 5.0
+      }
+    ],
+    "images": [
+      "https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80"
+    ],
+    "address": "Saki, Xan sarayi kuc. 8",
+    "phone": "+994 24 211 21 08",
+    "website": "https://xansarayi.az",
+    "instagram": "https://instagram.com/xansarayi",
+    "email": "xansarayi@sheki.az",
+    "openingTime": "09:00",
+    "closingTime": "23:00",
+    "campaigns": [
+      {
+        "title": "Happy hour",
+        "description": "Nostaljik ortamda 17:00-19:00 arasi cay desti.",
+        "isHappyHour": true
+      }
+    ],
+    "rating": 5.0,
+    "reviewCount": 1,
+    "reviews": [
+      {
+        "reviewer": "Zeynab",
+        "comment": "Tarixi ab-hava ve paxlava mohtesemdir.",
+        "rating": 5,
+        "createdAt": "2025-02-01T17:00:00Z"
+      }
+    ],
+    "qrMenuUrl": "https://xansarayi.az/menu"
+  }
+]
