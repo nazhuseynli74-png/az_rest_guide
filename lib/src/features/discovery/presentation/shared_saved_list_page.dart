@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../../data/saved_lists_store.dart';
+import '../../../localization/app_localizations.dart';
 import '../../../models/restaurant.dart';
 import '../../../utils/share_links.dart';
 import 'restaurant_detail_page.dart';
@@ -18,6 +19,7 @@ class SharedSavedListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context)!;
     final listsAsync = ref.watch(savedRestaurantListsProvider);
     final creatorListsAsync = ref.watch(creatorListsProvider);
     final restaurantsAsync = ref.watch(restaurantsProvider);
@@ -43,27 +45,28 @@ class SharedSavedListPage extends ConsumerWidget {
             }
           }
           if (list == null) {
-            return const Center(
+            return Center(
               child: Text(
-                'Bu siyahi tapilmadi.',
+                loc.translate('listNotFound'),
                 style: TextStyle(color: Colors.white),
               ),
             );
           }
 
+          final currentList = list;
           return restaurantsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => Center(child: Text('Xeta: $error')),
             data: (restaurants) {
               final items = restaurants
-                  .where((restaurant) => list!.restaurantIds.contains(restaurant.id))
+                  .where((restaurant) => currentList.restaurantIds.contains(restaurant.id))
                   .toList();
               Future<void> shareList() async {
                 final picks = items.take(5).toList();
                 final lines = <String>[
-                  list!.name,
-                  if (list!.description.isNotEmpty) list!.description,
-                  ShareLinks.savedList(list!.id),
+                  currentList.name,
+                  if (currentList.description.isNotEmpty) currentList.description,
+                  ShareLinks.savedList(currentList.id),
                   if (picks.isNotEmpty) '',
                   ...picks.asMap().entries.map(
                         (entry) =>
@@ -72,19 +75,19 @@ class SharedSavedListPage extends ConsumerWidget {
                 ];
                 await Clipboard.setData(ClipboardData(text: lines.join('\n')));
                 await ref.read(growthStoreProvider).trackShare(
-                      shareType: list!.isCreatorList ? 'Creator list' : 'Saved list',
+                      shareType: currentList.isCreatorList ? 'Creator list' : 'Saved list',
                     );
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('"${list!.name}" listinin linki kopyalandi.'),
+                    content: Text('"${currentList.name}" listinin linki kopyalandi.'),
                   ),
                 );
               }
               if (items.isEmpty) {
                 return Center(
                   child: Text(
-                    '"${list!.name}" siyahisinda hele restoran yoxdur.',
+                    '"${currentList.name}" siyahisinda hele restoran yoxdur.',
                     style: const TextStyle(color: Colors.white),
                     textAlign: TextAlign.center,
                   ),
@@ -94,16 +97,16 @@ class SharedSavedListPage extends ConsumerWidget {
               return ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return _SavedListHeader(
                       onShare: shareList,
-                      name: list!.name,
+                      name: currentList.name,
                       count: items.length,
-                      description: list!.description,
-                      curatorName: list!.curatorName,
-                      isCreatorList: list!.isCreatorList,
+                      description: currentList.description,
+                      curatorName: currentList.curatorName,
+                      isCreatorList: currentList.isCreatorList,
                     );
                   }
                   final restaurant = items[index - 1];

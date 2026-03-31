@@ -311,7 +311,7 @@ class _CityListPageState extends ConsumerState<CityListPage> {
               'locationDenied',
               args: {'error': appErrorMessage(error)},
             ) ??
-            'Yer tapilmadi.';
+            'Yer tapilmadi';
       });
     }
   }
@@ -635,44 +635,85 @@ class _CityListPageState extends ConsumerState<CityListPage> {
         onAddRestaurant: () => _openOwnerDashboard(city: city.name),
       );
     }).toList();
+    final width = MediaQuery.sizeOf(context).width;
+    final gridCount = width >= 1180 ? 3 : width >= 720 ? 2 : 1;
 
     final slivers = <Widget>[
       SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                CityListLuxuryFilterChip(
-                  label: 'Nearby',
-                  active: activeQuickFilter == _HomeQuickFilter.nearby,
-                  onTap: () => _setQuickFilter(_HomeQuickFilter.nearby),
-                ),
-                const SizedBox(width: 10),
-                CityListLuxuryFilterChip(
-                  label: 'Top Rated',
-                  active: activeQuickFilter == _HomeQuickFilter.topRated,
-                  onTap: () => _setQuickFilter(_HomeQuickFilter.topRated),
-                ),
-                const SizedBox(width: 10),
-                CityListLuxuryFilterChip(
-                  label: 'New',
-                  active: activeQuickFilter == _HomeQuickFilter.newest,
-                  onTap: () => _setQuickFilter(_HomeQuickFilter.newest),
-                ),
-                const SizedBox(width: 10),
-                CityListLuxuryFilterChip(
-                  label: 'Fine Dining',
-                  active: activeQuickFilter == _HomeQuickFilter.fineDining,
-                  onTap: () => _setQuickFilter(_HomeQuickFilter.fineDining),
-                ),
-              ],
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF171717), Color(0xFF101010)],
             ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFF5E4B29)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 18,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Browse by mood',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: const Color(0xFFF7EBCB),
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Quick entry points for the main menu',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: const Color(0xFFD1C19B),
+                    ),
+              ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    CityListLuxuryFilterChip(
+                      label: 'Nearby',
+                      active: activeQuickFilter == _HomeQuickFilter.nearby,
+                      onTap: () => _setQuickFilter(_HomeQuickFilter.nearby),
+                    ),
+                    const SizedBox(width: 10),
+                    CityListLuxuryFilterChip(
+                      label: 'Top Rated',
+                      active: activeQuickFilter == _HomeQuickFilter.topRated,
+                      onTap: () => _setQuickFilter(_HomeQuickFilter.topRated),
+                    ),
+                    const SizedBox(width: 10),
+                    CityListLuxuryFilterChip(
+                      label: 'New',
+                      active: activeQuickFilter == _HomeQuickFilter.newest,
+                      onTap: () => _setQuickFilter(_HomeQuickFilter.newest),
+                    ),
+                    const SizedBox(width: 10),
+                    CityListLuxuryFilterChip(
+                      label: 'Fine Dining',
+                      active: activeQuickFilter == _HomeQuickFilter.fineDining,
+                      onTap: () => _setQuickFilter(_HomeQuickFilter.fineDining),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
-      const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.medium)),
+      const SliverToBoxAdapter(
+        child: SizedBox(height: AppSpacing.medium),
+      ),
     ];
 
     if (_currentPosition != null) {
@@ -803,7 +844,7 @@ class _CityListPageState extends ConsumerState<CityListPage> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
             child: CityListSearchEmptyCard(
-              title: 'Seher tapilmadi',
+              title: AppLocalizations.of(context)!.translate('cityNotFound'),
               message: filterEmptyMessage ?? loc.translate('citySearchEmpty'),
             ),
           ),
@@ -817,7 +858,18 @@ class _CityListPageState extends ConsumerState<CityListPage> {
         slivers.add(const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.large)));
       }
       slivers.add(
-        SliverList(delegate: SliverChildListDelegate(cityCards)),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          sliver: SliverGrid(
+            delegate: SliverChildListDelegate(cityCards),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: gridCount,
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
+              mainAxisExtent: gridCount == 1 ? 360 : 390,
+            ),
+          ),
+        ),
       );
     }
     slivers.add(const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.medium)));
@@ -830,11 +882,23 @@ class _CityListPageState extends ConsumerState<CityListPage> {
     final loc = AppLocalizations.of(context)!;
     final restaurantsAsync = ref.watch(restaurantsProvider);
     final favoritesAsync = ref.watch(favoritesControllerProvider);
+    final paymentHistory = ref.watch(paymentHistoryProvider);
     final searchQuery = ref.watch(_cityListSearchQueryProvider);
     final quickFilter = ref.watch(_cityListQuickFilterProvider);
     final growthProfileAsync = ref.watch(growthProfileProvider);
     final favoriteIds = favoritesAsync.valueOrNull ?? const <String>{};
     final isCompact = MediaQuery.sizeOf(context).width < 560;
+    final activeOrderCount = paymentHistory.maybeWhen(
+      data: (payments) => payments
+          .where(
+            (payment) =>
+                payment.type == 'food_order' &&
+                payment.status != 'failed' &&
+                payment.status != 'canceled',
+          )
+          .length,
+      orElse: () => 0,
+    );
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0E),
       appBar: AppBar(
@@ -853,136 +917,175 @@ class _CityListPageState extends ConsumerState<CityListPage> {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.medium),
         child: CustomScrollView(
           slivers: [
-              SliverToBoxAdapter(
-                child: Column(
-                  children: [
-                    _CityHeroSection(
-                      isCompact: isCompact,
-                      searchController: _searchController,
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  _CityHeroSection(
+                    isCompact: isCompact,
+                    searchController: _searchController,
+                    isListeningSearch: _isListeningSearch,
+                    onToggleVoiceSearch: _toggleVoiceSearch,
+                    searchHintText: loc.translate('citiesSearchHint'),
+                    listeningTooltip: loc.translate('voiceSearchListening'),
+                    stoppedTooltip: loc.translate('voiceSearchStopped'),
+                    introBody: loc.translate('cityIntroBody'),
+                  ),
+                  const SizedBox(height: AppSpacing.small),
+                  if (_voiceStatusMessage != null || _isListeningSearch)
+                    _CityVoiceStatus(
                       isListeningSearch: _isListeningSearch,
-                      onToggleVoiceSearch: _toggleVoiceSearch,
-                      searchHintText: loc.translate('citiesSearchHint'),
-                      listeningTooltip: loc.translate('voiceSearchListening'),
-                      stoppedTooltip: loc.translate('voiceSearchStopped'),
-                      introBody: loc.translate('cityIntroBody'),
+                      message:
+                          _voiceStatusMessage ?? loc.translate('voiceSearchListening'),
                     ),
+                  if (_voiceStatusMessage != null || _isListeningSearch)
                     const SizedBox(height: AppSpacing.small),
-                    if (_voiceStatusMessage != null || _isListeningSearch)
-                      _CityVoiceStatus(
-                        isListeningSearch: _isListeningSearch,
-                        message:
-                            _voiceStatusMessage ?? loc.translate('voiceSearchListening'),
-                      ),
-                    if (_voiceStatusMessage != null || _isListeningSearch)
-                      const SizedBox(height: AppSpacing.small),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            icon: const Icon(Icons.near_me),
+                            label: Text(loc.translate('nearbyListButton')),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              backgroundColor: AppDesignSystem.primary,
+                              foregroundColor: AppDesignSystem.neutral,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              elevation: 0,
+                            ),
+                            onPressed: _isLocatingNearby ? null : _enableNearbySearch,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.share_outlined),
+                            label: const Text('Top listi paylaş'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor: AppDesignSystem.surface,
+                              side: const BorderSide(color: AppDesignSystem.borderSoft),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              elevation: 0,
+                            ),
+                            onPressed: restaurantsAsync.maybeWhen(
+                              data: (restaurants) => () => _shareRestaurantList(
+                                'Garcon top list',
+                                _topTenRestaurantsForCityList(restaurants),
+                              ),
+                              orElse: () => null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_isLocatingNearby)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+                      child: LinearProgressIndicator(),
+                    ),
+                  if (_nearbyMessage != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              icon: const Icon(Icons.near_me),
-                              label: Text(loc.translate('nearbyListButton')),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                backgroundColor: const Color(0xFFE0B84F),
-                                foregroundColor: const Color(0xFF141414),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                              ),
-                              onPressed: _isLocatingNearby ? null : _enableNearbySearch,
+                      child: Text(
+                        _nearbyMessage!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppDesignSystem.textSoft,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.share_outlined),
-                              label: const Text('Top listi paylaş'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFF7EBCB),
-                                side: const BorderSide(color: Color(0xFF6D5630)),
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                              ),
-                              onPressed: restaurantsAsync.maybeWhen(
-                                data: (restaurants) => () => _shareRestaurantList('Garcon top list', _topTenRestaurantsForCityList(restaurants)),
-                                orElse: () => null,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ),
-                    if (_isLocatingNearby)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-                        child: LinearProgressIndicator(),
-                      ),
-                    if (_nearbyMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-                        child: Text(
-                          _nearbyMessage!,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFFE2D7BA),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.small),
-                    _CityOwnerCallout(
-                      isCompact: isCompact,
-                      title: loc.translate('cityIntroTitle'),
-                      body: loc.translate('cityIntroBody'),
-                      buttonLabel: loc.translate('ownerLabel'),
-                      onPressed: () => _openOwnerDashboard(),
-                    ),
-                  ],
-                ),
-              ),
-              ...restaurantsAsync.when(
-                loading: () => <Widget>[
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(AppSpacing.large),
-                      child: _CityDiscoverySkeleton(),
-                    ),
+                  const SizedBox(height: AppSpacing.small),
+                  _CityOwnerCallout(
+                    isCompact: isCompact,
+                    title: loc.translate('cityIntroTitle'),
+                    body: loc.translate('cityIntroBody'),
+                    buttonLabel: loc.translate('ownerLabel'),
+                    onPressed: () => _openOwnerDashboard(),
                   ),
                 ],
-                error: (error, _) => <Widget>[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: Text(
-                          loc.translate('aiRecommendationTitle'),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFFE0B84F),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+              ),
+            ),
+            ...restaurantsAsync.when(
+              loading: () => <Widget>[
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.large),
+                    child: _CityDiscoverySkeleton(),
+                  ),
+                ),
+              ],
+              error: (error, _) => <Widget>[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        loc.translate('aiRecommendationTitle'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: const Color(0xFFE0B84F),
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
                     ),
                   ),
-                ],
-                data: (restaurants) => _buildCityContentSlivers(
-                  context,
-                  loc,
-                  restaurants,
-                  favoriteIds,
-                  searchQuery,
-                  quickFilter,
-                  growthProfileAsync.valueOrNull,
                 ),
+              ],
+              data: (restaurants) => _buildCityContentSlivers(
+                context,
+                loc,
+                restaurants,
+                favoriteIds,
+                searchQuery,
+                quickFilter,
+                growthProfileAsync.valueOrNull,
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        height: 74,
+        backgroundColor: const Color(0xFF141414),
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0x26E0B84F),
+        selectedIndex: 0,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) {
+          if (index == 1) {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MyOrdersPage()),
+            );
+          }
+        },
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
           ),
+          NavigationDestination(
+            icon: Badge.count(
+              count: activeOrderCount,
+              isLabelVisible: activeOrderCount > 0,
+              child: const Icon(Icons.receipt_long_outlined),
+            ),
+            selectedIcon: Badge.count(
+              count: activeOrderCount,
+              isLabelVisible: activeOrderCount > 0,
+              child: const Icon(Icons.receipt_long_rounded),
+            ),
+            label: 'Orders',
+          ),
+        ],
       ),
     );
   }
@@ -1230,31 +1333,40 @@ class _CitySearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+      ),
       decoration: InputDecoration(
         hintText: hintText,
         filled: true,
-        fillColor: const Color(0xFF121214),
-        prefixIcon: const Icon(Icons.search, color: Color(0xFFE0B84F)),
+        fillColor: AppDesignSystem.surface,
+        prefixIcon: const Icon(
+          Icons.search,
+          color: AppDesignSystem.primary,
+        ),
         suffixIcon: IconButton(
           tooltip: isListeningSearch ? stoppedTooltip : listeningTooltip,
           onPressed: onToggleVoiceSearch,
           icon: Icon(
             isListeningSearch ? Icons.mic : Icons.mic_none,
             color: isListeningSearch
-                ? const Color(0xFFE0B84F)
-                : const Color(0xFFE2D7BA),
+                ? AppDesignSystem.primary
+                : AppDesignSystem.textSoft,
           ),
         ),
-        hintStyle: const TextStyle(color: Color(0xFF9E947B)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        hintStyle: const TextStyle(color: AppDesignSystem.textMuted),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 18,
+        ),
         enabledBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(22)),
-          borderSide: BorderSide(color: Color(0xFF5E4B29)),
+          borderSide: BorderSide(color: AppDesignSystem.borderSoft),
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(22)),
-          borderSide: BorderSide(color: Color(0xFFE0B84F), width: 1.2),
+          borderSide: BorderSide(color: AppDesignSystem.primary, width: 1.2),
         ),
       ),
     );
@@ -1286,206 +1398,113 @@ class _CityHeroSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: -28,
-            top: -18,
-            child: IgnorePointer(
-              child: Container(
-                width: 124,
-                height: 124,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0x22E0B84F),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x33E0B84F),
-                      blurRadius: 42,
-                      spreadRadius: 10,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF182236), AppDesignSystem.surface],
           ),
-          Positioned(
-            right: -18,
-            bottom: 38,
-            child: IgnorePointer(
-              child: Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0x147A5A22),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22E0B84F),
-                      blurRadius: 34,
-                      spreadRadius: 8,
-                    ),
-                  ],
-                ),
-              ),
+          borderRadius: BorderRadius.circular(36),
+          border: Border.all(color: AppDesignSystem.borderSoft),
+          boxShadow: const [
+            BoxShadow(
+              color: AppDesignSystem.shadowSoft,
+              blurRadius: 30,
+              offset: Offset(0, 14),
             ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF191919), Color(0xFF111214)],
-              ),
-              borderRadius: BorderRadius.circular(38),
-              border: Border.all(color: const Color(0xFF6D5630)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 36,
-                  offset: Offset(0, 18),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(isCompact ? 18 : 22),
-              child: Column(
+          ],
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(isCompact ? 18 : 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: isCompact ? 96 : 132,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFE0B84F), Color(0xFF6D5630)],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (isCompact)
-                    Column(
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _GarconMark(size: 68, radius: 20),
-                        const SizedBox(height: 14),
+                        const _HeroLabel(label: 'Curated dining'),
+                        const SizedBox(height: 12),
                         Text(
                           'Garcon',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: const Color(0xFFE0B84F),
+                          style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                            color: AppDesignSystem.primary,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
+                            letterSpacing: 0.8,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'A fine dining experience where you feel at home',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: const Color(0xFFF8EED1),
-                            height: 1.35,
+                          'Flavours inspired by the city and the season.',
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            color: Colors.white,
+                            height: 1.1,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          introBody,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppDesignSystem.textSoft,
+                            height: 1.45,
                           ),
                         ),
                       ],
-                    )
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _GarconMark(size: 76, radius: 22),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Garcon',
-                                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                                  color: const Color(0xFFE0B84F),
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'A fine dining experience where you feel at home',
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: const Color(0xFFF8EED1),
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  SizedBox(height: isCompact ? 14 : 18),
-                  Text(
-                    introBody,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xFFE2D7BA),
-                      height: 1.45,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x55000000),
-                          blurRadius: 18,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
+                  const SizedBox(width: 16),
+                  const _HeroPlateArt(),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: AppDesignSystem.shadowLight,
+                      blurRadius: 16,
+                      offset: Offset(0, 8),
                     ),
-                    child: _CitySearchField(
-                      controller: searchController,
-                      isListeningSearch: isListeningSearch,
-                      onToggleVoiceSearch: onToggleVoiceSearch,
-                      hintText: searchHintText,
-                      listeningTooltip: listeningTooltip,
-                      stoppedTooltip: stoppedTooltip,
-                    ),
+                  ],
+                ),
+                child: _CitySearchField(
+                  controller: searchController,
+                  isListeningSearch: isListeningSearch,
+                  onToggleVoiceSearch: onToggleVoiceSearch,
+                  hintText: searchHintText,
+                  listeningTooltip: listeningTooltip,
+                  stoppedTooltip: stoppedTooltip,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: const [
+                  _HeroStatTile(
+                    value: 'Featured',
+                    label: 'Chef picks',
+                    icon: Icons.storefront_outlined,
+                  ),
+                  _HeroStatTile(
+                    value: 'Tasting',
+                    label: 'New menus',
+                    icon: Icons.star_outline_rounded,
+                  ),
+                  _HeroStatTile(
+                    value: 'Reserve',
+                    label: 'In seconds',
+                    icon: Icons.tune_rounded,
                   ),
                 ],
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GarconMark extends StatelessWidget {
-  const _GarconMark({required this.size, required this.radius});
-
-  final double size;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: const Color(0xFF6D5630)),
-      ),
-      child: GridView.builder(
-        padding: const EdgeInsets.all(8),
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 6,
-          mainAxisSpacing: 4,
-          crossAxisSpacing: 4,
-        ),
-        itemCount: 36,
-        itemBuilder: (context, index) => const DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color(0x66D4AF37),
-            shape: BoxShape.circle,
+            ],
           ),
         ),
       ),
@@ -1506,28 +1525,36 @@ class _CityVoiceStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-      child: Row(
-        children: [
-          Icon(
-            isListeningSearch ? Icons.graphic_eq : Icons.info_outline,
-            size: 18,
-            color: isListeningSearch
-                ? const Color(0xFFE0B84F)
-                : const Color(0xFFE2D7BA),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: isListeningSearch
-                    ? const Color(0xFFE0B84F)
-                    : const Color(0xFFE2D7BA),
-                fontWeight: FontWeight.w600,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppDesignSystem.surface.withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppDesignSystem.borderSoft),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isListeningSearch ? Icons.graphic_eq : Icons.info_outline,
+              size: 18,
+              color: isListeningSearch
+                  ? AppDesignSystem.primary
+                  : AppDesignSystem.textSoft,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: isListeningSearch
+                      ? AppDesignSystem.primary
+                      : AppDesignSystem.textSoft,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1558,10 +1585,17 @@ class _CityOwnerCallout extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF151515), Color(0xFF1E1B17)],
+            colors: [AppDesignSystem.surface, AppDesignSystem.surfaceMuted],
           ),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0xFF6D5630)),
+          border: Border.all(color: AppDesignSystem.borderSoft),
+          boxShadow: const [
+            BoxShadow(
+              color: AppDesignSystem.shadowSoft,
+              blurRadius: 18,
+              offset: Offset(0, 10),
+            ),
+          ],
         ),
         child: isCompact
             ? Column(
@@ -1603,10 +1637,10 @@ class _OwnerCalloutBadge extends StatelessWidget {
       width: 54,
       height: 54,
       decoration: BoxDecoration(
-        color: const Color(0xFFE0B84F),
+        color: AppDesignSystem.primary,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Icon(Icons.public, color: Color(0xFF151515)),
+      child: const Icon(Icons.public, color: AppDesignSystem.neutral),
     );
   }
 }
@@ -1625,7 +1659,7 @@ class _OwnerCalloutText extends StatelessWidget {
         Text(
           title,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: const Color(0xFFE0B84F),
+            color: AppDesignSystem.primary,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.4,
           ),
@@ -1634,7 +1668,7 @@ class _OwnerCalloutText extends StatelessWidget {
         Text(
           body,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: const Color(0xFFE2D7BA),
+            color: AppDesignSystem.textSoft,
             height: 1.45,
           ),
         ),
@@ -1656,14 +1690,182 @@ class _OwnerCalloutButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xFFE0B84F),
-        foregroundColor: const Color(0xFF151515),
+        backgroundColor: AppDesignSystem.primary,
+        foregroundColor: AppDesignSystem.neutral,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
         ),
+        elevation: 0,
       ),
       onPressed: onPressed,
       child: Text(label),
+    );
+  }
+}
+
+class _HeroLabel extends StatelessWidget {
+  const _HeroLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppDesignSystem.primary.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: AppDesignSystem.primary.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: AppDesignSystem.primary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroPlateArt extends StatelessWidget {
+  const _HeroPlateArt();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 124,
+      height: 150,
+      decoration: BoxDecoration(
+        color: AppDesignSystem.surfaceMuted,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: const Color(0xFF5E4B29)),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -14,
+            top: -14,
+            child: Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppDesignSystem.primary.withValues(alpha: 0.12),
+              ),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFCE6B5), Color(0xFFF39A17)],
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33F39A17),
+                    blurRadius: 20,
+                    offset: Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.restaurant_menu_rounded,
+                color: Color(0xFF151515),
+                size: 34,
+              ),
+            ),
+          ),
+          const Positioned(
+            left: 14,
+            bottom: 14,
+            child: _HeroPlateCaption(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroPlateCaption extends StatelessWidget {
+  const _HeroPlateCaption();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Chef note',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppDesignSystem.primary,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Daily menu',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroStatTile extends StatelessWidget {
+  const _HeroStatTile({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
+
+  final String value;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 104,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppDesignSystem.surfaceMuted,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppDesignSystem.borderSoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppDesignSystem.primary),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppDesignSystem.textSoft,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1986,6 +2188,8 @@ class _CampaignHighlightsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final sectionHeight = (176.0 * textScale).clamp(176.0, 228.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1999,12 +2203,12 @@ class _CampaignHighlightsSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.small),
         SizedBox(
-          height: 176,
+          height: sectionHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.small),
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.small),
             itemBuilder: (context, index) {
               final item = items[index];
               return SizedBox(
@@ -2029,26 +2233,30 @@ class _CampaignHighlightsSection extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE0B84F),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  item.discountPercent == null
-                                      ? (item.isHappyHour ? 'Happy hour' : 'Kampaniya')
-                                      : '${item.discountPercent!.toStringAsFixed(0)}% endirim',
-                                  style: const TextStyle(
-                                    color: Color(0xFF151515),
-                                    fontWeight: FontWeight.w800,
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE0B84F),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    item.discountPercent == null
+                                        ? (item.isHappyHour ? 'Happy hour' : 'Kampaniya')
+                                        : '${item.discountPercent!.toStringAsFixed(0)}% endirim',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFF151515),
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               const Icon(
                                 Icons.local_offer_outlined,
                                 color: Color(0xFFE0B84F),
@@ -2068,7 +2276,7 @@ class _CampaignHighlightsSection extends StatelessWidget {
                           const SizedBox(height: 6),
                           Text(
                             item.description,
-                            maxLines: 2,
+                            maxLines: textScale > 1.1 ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: const Color(0xFFD1C19B),

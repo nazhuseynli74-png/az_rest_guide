@@ -321,7 +321,10 @@ exports.createReservationPaymentIntent = onCall(async (request) => {
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 
-  return {clientSecret: paymentIntent.client_secret};
+  return {
+    paymentId: paymentIntent.id,
+    clientSecret: paymentIntent.client_secret,
+  };
 });
 
 exports.purchasePromotionPack = onCall(async (request) => {
@@ -385,7 +388,94 @@ exports.purchasePromotionPack = onCall(async (request) => {
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 
-  return {clientSecret: paymentIntent.client_secret};
+  return {
+    paymentId: paymentIntent.id,
+    clientSecret: paymentIntent.client_secret,
+  };
+});
+
+exports.createFoodOrderPaymentIntent = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Authentication required");
+  }
+  const amount = Number(request.data?.amount ?? 0);
+  const restaurantId = String(request.data?.restaurantId ?? "");
+  const restaurantName = String(request.data?.restaurantName ?? "");
+  const itemCount = Number(request.data?.itemCount ?? 0);
+  const paymentMethod = String(request.data?.paymentMethod ?? "Card");
+  const items = Array.isArray(request.data?.items) ? request.data.items : [];
+  if (!amount || amount <= 0 || !restaurantId || itemCount <= 0) {
+    throw new HttpsError(
+      "invalid-argument",
+      "Valid amount, restaurantId, and itemCount are required",
+    );
+  }
+
+  const sanitizedItems = items
+    .slice(0, 50)
+    .map((item) => ({
+      name: String(item?.name ?? "").trim(),
+      quantity: Number(item?.quantity ?? 0),
+      price: Number(item?.price ?? 0),
+    }))
+    .filter((item) => item.name && item.quantity > 0);
+
+  const stripe = stripeClient();
+  if (!stripe) {
+    const paymentId = `demo_food_${Date.now()}`;
+    await db.collection("payments").doc(paymentId).set({
+      userId: request.auth.uid,
+      restaurantId,
+      restaurantName,
+      amount,
+      currency: "AZN",
+      type: "food_order",
+      itemCount,
+      paymentMethod,
+      items: sanitizedItems,
+      status: "demo_paid",
+      provider: "demo",
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return {
+      demoMode: true,
+      paymentId,
+      clientSecret: "demo_client_secret",
+    };
+  }
+
+  const paymentIntent = await stripe.paymentIntents.create({
+    amount: Math.round(amount * 100),
+    currency: "azn",
+    automatic_payment_methods: {enabled: true},
+    metadata: {
+      type: "food_order",
+      restaurantId,
+      restaurantName,
+      userId: request.auth.uid,
+      itemCount: String(itemCount),
+      paymentMethod,
+    },
+  });
+
+  await db.collection("payments").doc(paymentIntent.id).set({
+    userId: request.auth.uid,
+    restaurantId,
+    restaurantName,
+    amount,
+    currency: "AZN",
+    type: "food_order",
+    itemCount,
+    paymentMethod,
+    items: sanitizedItems,
+    status: "pending",
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+
+  return {
+    paymentId: paymentIntent.id,
+    clientSecret: paymentIntent.client_secret,
+  };
 });
 
 exports.handleStripeWebhook = onRequest(async (request, response) => {

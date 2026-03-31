@@ -4,12 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../app/app_providers.dart';
+import '../../admin/admin.dart';
 import '../../../data/profile_analytics.dart';
+import '../../discovery/presentation/my_orders_page.dart';
 import '../../../models/reservation_record.dart';
 import '../../../localization/app_localizations.dart';
 import '../../../models/payment_record.dart';
 import '../../../theme/app_design_system.dart';
 import '../../../widgets/premium_ui.dart';
+import 'growth_center_page.dart';
+import 'loyalty_page.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -17,6 +21,8 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authServiceProvider).currentUser;
+    final userRole =
+        ref.watch(currentUserRoleProvider).valueOrNull ?? AppUserRole.guest;
     final loc = AppLocalizations.of(context)!;
     final favorites = ref.watch(favoritesControllerProvider).valueOrNull ?? const <String>{};
     final profileMetricsAsync = ref.watch(profileMetricsProvider);
@@ -125,6 +131,73 @@ class ProfilePage extends ConsumerWidget {
                 ),
               );
             },
+          ),
+          const SizedBox(height: 16),
+          PremiumPanel(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const GrowthCenterPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: Text(loc.translate('navGrowthHub')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const LoyaltyPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.workspace_premium_outlined),
+                  label: Text(loc.translate('navLoyalty')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyOrdersPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(loc.translate('navMyOrders')),
+                ),
+                if (userRole == AppUserRole.owner || userRole == AppUserRole.admin)
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const OwnerDashboardPage(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: Text(loc.translate('ownerDashboardTitle')),
+                  ),
+                if (userRole == AppUserRole.admin)
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const AdminPanelPage(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    label: Text(loc.translate('drawerAdmin')),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           profileMetricsAsync.when(
@@ -321,13 +394,13 @@ class ProfilePage extends ConsumerWidget {
               title: 'Offline sync',
               subtitle: 'Status unavailable.',
             ),
-            data: (count) => _historyCard(
+            data: (pendingCount) => _historyCard(
               context,
               icon: Icons.sync_outlined,
               title: 'Offline sync',
-              subtitle: count == 0
+              subtitle: pendingCount == 0
                   ? 'All local changes are synced.'
-                  : '$count pending action(s) waiting for sync.',
+                  : '$pendingCount pending action(s) waiting for sync.',
             ),
           ),
         ],
@@ -536,7 +609,7 @@ class ProfilePage extends ConsumerWidget {
 
   String _paymentStatusLabel(PaymentRecord payment) {
     if (payment.metadata['fallback'] == true) {
-      return 'Local fallback used';
+      return 'Offline sync queued';
     }
     if (payment.status == 'demo_paid') {
       return 'Cloud demo payment';

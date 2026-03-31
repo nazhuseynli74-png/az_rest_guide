@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/accessibility_store.dart';
 import '../../features/admin/admin.dart';
@@ -11,6 +12,35 @@ import '../app_providers.dart';
 
 class AppShellDrawer extends ConsumerWidget {
   const AppShellDrawer({super.key});
+
+  Widget _ordersBadge(
+    int count, {
+    required Color backgroundColor,
+    required Color foregroundColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x3322335B),
+            blurRadius: 12,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Text(
+        '$count',
+        style: TextStyle(
+          color: foregroundColor,
+          fontWeight: FontWeight.w800,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
 
   Widget _drawerTile({
     required IconData icon,
@@ -238,9 +268,32 @@ class AppShellDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context)!;
+    final userRole = ref.watch(currentUserRoleProvider).valueOrNull ?? AppUserRole.guest;
     final locale = ref.watch(localeControllerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final accessibility = ref.watch(accessibilityControllerProvider);
+    final paymentHistory = ref.watch(paymentHistoryProvider);
+    final orderCount = paymentHistory.maybeWhen(
+      data: (payments) => payments
+          .where(
+            (payment) =>
+                payment.type == 'food_order' &&
+                payment.status != 'failed' &&
+                payment.status != 'canceled',
+          )
+          .length,
+      orElse: () => 0,
+    );
+    final activeOrderCount = paymentHistory.maybeWhen(
+      data: (payments) => payments
+          .where(
+            (payment) =>
+                payment.type == 'food_order' &&
+                (payment.status == 'pending' || payment.status == 'processing'),
+          )
+          .length,
+      orElse: () => 0,
+    );
 
     return Drawer(
       backgroundColor: const Color(0xFF151A2E),
@@ -292,28 +345,43 @@ class AppShellDrawer extends ConsumerWidget {
                 );
               },
             ),
-            _drawerTile(
-              icon: Icons.storefront_outlined,
-              title: Text(loc.translate('ownerDashboardTitle')),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const OwnerDashboardPage(),
-                  ),
-                );
-              },
-            ),
-            _drawerTile(
-              icon: Icons.admin_panel_settings,
-              title: Text(loc.translate('drawerAdmin')),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AdminPanelPage()),
-                );
-              },
-            ),
+            if (userRole == AppUserRole.owner || userRole == AppUserRole.admin)
+              _drawerTile(
+                icon: Icons.storefront_outlined,
+                title: Text(loc.translate('ownerDashboardTitle')),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const OwnerDashboardPage(),
+                    ),
+                  );
+                },
+              ),
+            if (userRole == AppUserRole.admin)
+              _drawerTile(
+                icon: Icons.admin_panel_settings,
+                title: Text(loc.translate('drawerAdmin')),
+                subtitle: Text(
+                  loc.translate('adminDashboardTitle'),
+                  style: const TextStyle(color: Color(0xFFB9BED7)),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  context.push('/admin');
+                },
+              ),
+            if (userRole == AppUserRole.owner || userRole == AppUserRole.admin)
+              _drawerTile(
+                icon: Icons.support_agent_outlined,
+                title: Text(loc.translate('navSupportInbox')),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SupportInboxPage()),
+                  );
+                },
+              ),
             _drawerTile(
               icon: Icons.favorite,
               title: Text(loc.translate('drawerFavorites')),
@@ -325,8 +393,41 @@ class AppShellDrawer extends ConsumerWidget {
               },
             ),
             _drawerTile(
+              icon: Icons.auto_awesome_outlined,
+              title: Text(loc.translate('navGrowthHub')),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const GrowthCenterPage()),
+                );
+              },
+            ),
+            _drawerTile(
+              icon: Icons.receipt_long_outlined,
+              title: Text(loc.translate('navMyOrders')),
+              trailing: activeOrderCount > 0
+                  ? _ordersBadge(
+                      activeOrderCount,
+                      backgroundColor: const Color(0xFFFF9F43),
+                      foregroundColor: Colors.white,
+                    )
+                  : orderCount > 0
+                      ? _ordersBadge(
+                          orderCount,
+                          backgroundColor: AppDesignSystem.primary,
+                          foregroundColor: const Color(0xFF0F1731),
+                        )
+                      : null,
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MyOrdersPage()),
+                );
+              },
+            ),
+            _drawerTile(
               icon: Icons.workspace_premium_outlined,
-              title: const Text('Loyalty & Bonus'),
+              title: Text(loc.translate('navLoyaltyBonus')),
               onTap: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(

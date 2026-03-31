@@ -30,13 +30,6 @@ class _AnimatedRevealState extends State<AnimatedReveal>
     parent: _controller,
     curve: Curves.easeOutCubic,
   );
-  late final Animation<Offset> _slide = Tween<Offset>(
-    begin: widget.offset,
-    end: Offset.zero,
-  ).animate(
-    CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-  );
-
   @override
   void initState() {
     super.initState();

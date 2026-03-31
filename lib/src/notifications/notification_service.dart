@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -16,6 +18,8 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
   final StreamController<RemoteMessage> _messageController =
@@ -106,9 +110,25 @@ class NotificationService {
 
   void _publishToken(String token) {
     _lastToken = token;
+    unawaited(_persistToken(token));
     if (_tokenController.isClosed) return;
     _tokenController.add(token);
     debugPrint('FCM token ready: $token');
+  }
+
+  Future<void> _persistToken(String token) async {
+    final user = _auth.currentUser;
+    if (user == null || token.isEmpty) return;
+    try {
+      await _firestore.collection('users').doc(user.uid).set({
+        'fcmToken': token,
+        'pushEnabled': true,
+        'pushTokenUpdatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (error, stackTrace) {
+      debugPrint('FCM token persist error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   void _handleMessage(RemoteMessage message) {
@@ -116,7 +136,7 @@ class NotificationService {
     _messageController.add(message);
     final notification = message.notification;
     final title =
-        notification?.title ?? message.data['title']?.toString() ?? 'Yeni bildiriş';
+        notification?.title ?? message.data['title']?.toString() ?? 'Yeni bildiris';
     final body = notification?.body ?? message.data['body']?.toString() ?? '';
     unawaited(showLocalNotification(title: title, body: body));
   }
@@ -155,9 +175,28 @@ class NotificationService {
     required String restaurantName,
   }) async {
     await showLocalNotification(
-      title: 'Yeni restoran açıldı',
-      body: '$city şəhərində $restaurantName kataloqa əlavə olundu.',
+      title: 'Yeni restoran acildi',
+      body: '$city seherinde $restaurantName kataloqa elave olundu.',
     );
+  }
+
+  Future<void> showSubmissionDecisionNotification({
+    required String restaurantName,
+    required bool approved,
+  }) async {
+    await showLocalNotification(
+      title: approved ? 'Gonderis tesdiqlendi' : 'Gonderis redd edildi',
+      body: approved
+          ? '$restaurantName admin panelde tesdiqlendi.'
+          : '$restaurantName gonderisi admin panelde redd edildi.',
+    );
+  }
+
+  Future<void> showAdminInboxNotification({
+    required String title,
+    required String body,
+  }) async {
+    await showLocalNotification(title: title, body: body);
   }
 
   Future<void> showReservationStatusNotification({
@@ -166,15 +205,15 @@ class NotificationService {
   }) async {
     final normalized = status.toLowerCase();
     final title = normalized == 'confirmed'
-        ? 'Rezervasiya təsdiqləndi'
+        ? 'Rezervasiya tesdiqlendi'
         : normalized == 'cancelled'
-        ? 'Rezervasiya ləğv edildi'
-        : 'Rezervasiya yeniləndi';
+        ? 'Rezervasiya legv edildi'
+        : 'Rezervasiya yenilendi';
     final body = normalized == 'confirmed'
-        ? '$restaurantName üçün rezervasiya təsdiqləndi.'
+        ? '$restaurantName ucun rezervasiya tesdiqlendi.'
         : normalized == 'cancelled'
-        ? '$restaurantName üçün rezervasiya ləğv edildi.'
-        : '$restaurantName üçün rezervasiya statusu: $status';
+        ? '$restaurantName ucun rezervasiya legv edildi.'
+        : '$restaurantName ucun rezervasiya statusu: $status';
     await showLocalNotification(title: title, body: body);
   }
 
@@ -183,8 +222,8 @@ class NotificationService {
     required int points,
   }) async {
     await showLocalNotification(
-      title: 'Bonus qazandınız',
-      body: '$action üçün +$points xal əlavə olundu.',
+      title: 'Bonus qazandiniz',
+      body: '$action ucun +$points xal elave olundu.',
     );
   }
 
@@ -193,7 +232,7 @@ class NotificationService {
     required String campaignTitle,
   }) async {
     await showLocalNotification(
-      title: 'Yaxınlıqda kampaniya',
+      title: 'Yaxinliqda kampaniya',
       body: '$restaurantName: $campaignTitle',
     );
   }
@@ -204,7 +243,7 @@ class NotificationService {
   }) async {
     await showLocalNotification(
       title: 'Upcoming reservation',
-      body: '$restaurantName • $scheduledLabel',
+      body: '$restaurantName - $scheduledLabel',
     );
   }
 
@@ -214,7 +253,7 @@ class NotificationService {
   }) async {
     await showLocalNotification(
       title: 'Sponsored spotlight',
-      body: '$restaurantName • $label',
+      body: '$restaurantName - $label',
     );
   }
 

@@ -306,18 +306,18 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
             : 'Sponsored pick')
         : '${restaurant.reviewCount} reviews';
     return SizedBox(
-      width: 232,
+      width: 250,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(30),
         child: Ink(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF181818), Color(0xFF111111)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF171717), Color(0xFF0E0E0F)],
             ),
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(30),
             border: Border.all(color: const Color(0xFF5E4B29)),
             boxShadow: const [
               BoxShadow(
@@ -328,42 +328,55 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: AspectRatio(
-                        aspectRatio: 1.3,
+                SizedBox(
+                  height: 168,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
                         child: AppNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
                           errorWidget: Container(color: const Color(0xFF23201C)),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 10,
-                      top: 10,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: const LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              Color(0xEF111111),
+                              Color(0x88111111),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xCC111111),
+                              color: const Color(0xFFE0B84F),
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: const Color(0x55E0B84F)),
                             ),
                             child: Text(
                               restaurant.city,
                               style: const TextStyle(
-                                color: Color(0xFFF7EBCB),
+                                color: Color(0xFF151515),
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -388,16 +401,16 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
                               ),
                             ),
                           ],
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     Positioned(
-                      right: 10,
-                      top: 10,
+                      right: 12,
+                      top: 12,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE0B84F),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
@@ -417,7 +430,8 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -472,21 +486,37 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: const Color(0xFFE0B84F),
-                          fontWeight: FontWeight.w700,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF141414),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0x335E4B29)),
+                        ),
+                        child: Text(
+                          caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: const Color(0xFFF7EBCB),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(
-                      Icons.arrow_outward_rounded,
-                      color: Color(0xFFE0B84F),
-                      size: 18,
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0B84F),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_outward_rounded,
+                        color: Color(0xFF151515),
+                        size: 20,
+                      ),
                     ),
                   ],
                 ),
@@ -532,19 +562,19 @@ class _HomeTrendingReelCard extends StatelessWidget {
             : '${restaurant.reviewCount} reviews';
 
     return SizedBox(
-      width: 210,
+      width: 230,
       child: InkWell(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(30),
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF16120F), Color(0xFF0D111B)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF171717), Color(0xFF0E0E0F)],
             ),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0xFF564226)),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: const Color(0xFF5E4B29)),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x33000000),
@@ -554,7 +584,7 @@ class _HomeTrendingReelCard extends StatelessWidget {
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -594,18 +624,39 @@ class _HomeTrendingReelCard extends StatelessWidget {
                           ),
                         ),
                         Positioned(
-                          left: 10,
-                          top: 10,
+                          left: 12,
+                          top: 12,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xCC111111),
+                              color: const Color(0xFFE0B84F),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
                               'Trending',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: Color(0xFF151515),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 12,
+                          top: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              restaurant.reviews.isEmpty
+                                  ? 'New'
+                                  : restaurant.averageRating.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: Color(0xFF151515),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -651,21 +702,54 @@ class _HomeTrendingReelCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  moodLabel,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: const Color(0xFFE0B84F),
-                    fontWeight: FontWeight.w700,
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141414),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0x335E4B29)),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  statLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFFD9CBAA),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              moodLabel,
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                color: const Color(0xFFE0B84F),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              statLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: const Color(0xFFD9CBAA),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0B84F),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_outward_rounded,
+                          color: Color(0xFF151515),
+                          size: 18,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -28,7 +28,7 @@ class PaymentRecord {
       amount: (json['amount'] as num).toDouble(),
       currency: json['currency'] as String? ?? 'AZN',
       type: json['type'] as String? ?? 'general',
-      status: json['status'] as String? ?? 'paid',
+      status: json['status'] as String? ?? 'pending',
       createdAt: DateTime.parse(json['createdAt'] as String),
       reference: json['reference'] as String? ?? '',
       metadata: Map<String, dynamic>.from(json['metadata'] as Map? ?? const {}),
@@ -46,4 +46,28 @@ class PaymentRecord {
     'reference': reference,
     'metadata': metadata,
   };
+
+  PaymentRecord copyWith({
+    String? id,
+    String? title,
+    double? amount,
+    String? currency,
+    String? type,
+    String? status,
+    DateTime? createdAt,
+    String? reference,
+    Map<String, dynamic>? metadata,
+  }) {
+    return PaymentRecord(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      amount: amount ?? this.amount,
+      currency: currency ?? this.currency,
+      type: type ?? this.type,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      reference: reference ?? this.reference,
+      metadata: metadata ?? this.metadata,
+    );
+  }
 }

@@ -108,7 +108,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
     await Clipboard.setData(ClipboardData(text: _growth.referralCode));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Dəvət kodu kopyalandı.')),
+      const SnackBar(content: Text('Davet kodu kopyalandi.')),
     );
   }
 
@@ -122,13 +122,13 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
   String _tierBenefit(String tier) {
     switch (tier) {
       case 'VIP':
-        return 'Premium kuponlar, daha güclü bonuslar və prioritet kampaniyalar.';
+        return 'Premium kuponlar, daha guclu bonuslar ve prioritet kampaniyalar.';
       case 'Gold':
-        return 'Daha yüksək endirimlər və daha sürətli xal toplama.';
+        return 'Daha yuksek endirimler ve daha suretli xal toplama.';
       case 'Silver':
-        return 'İlk endirim kuponları və bonus sistemi açılır.';
+        return 'Ilk endirim kuponlari ve bonus sistemi acilir.';
       default:
-        return 'İlk kuponlara doğru xal topla və loyallıq statusunu yüksəlt.';
+        return 'Ilk kuponlara dogru xal topla ve loyalliq statusunu yukselt.';
     }
   }
 
@@ -154,7 +154,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
 
     return Scaffold(
       backgroundColor: AppDesignSystem.background,
-      appBar: AppBar(title: const Text('Bonuslar və kuponlar')),
+      appBar: AppBar(title: const Text('Bonuslar ve kuponlar')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -167,8 +167,8 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                     points: _state.points,
                     progress: progress,
                     subtitle: nextMilestone == _state.points
-                        ? 'Maksimum səviyyədəsən.'
-                        : 'Növbəti səviyyə üçün ${nextMilestone - _state.points} xal qalıb.',
+                        ? 'Maksimum seviyyedesen.'
+                        : 'Novbeti seviye ucun ${nextMilestone - _state.points} xal qalib.',
                     benefit: _tierBenefit(tier),
                   ),
                   const SizedBox(height: 16),
@@ -187,7 +187,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                     onRedeem: _redeemReferralCode,
                   ),
                   const SizedBox(height: 24),
-                  _SectionTitle(title: 'Aktiv kuponlar'),
+                  const _SectionTitle(title: 'Aktiv kuponlar'),
                   const SizedBox(height: 12),
                   ..._state.coupons.map((coupon) {
                     final unlocked = _state.points >= coupon.requiredPoints;
@@ -213,21 +213,21 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                           coupon.claimed
                               ? 'Kod: ${coupon.code}'
                               : unlocked
-                                  ? 'Hazırdır, götürə bilərsən'
-                                  : '${_pointsToCoupon(coupon)} xal qalıb',
+                                  ? 'Hazirdir, goture bilersen'
+                                  : '${_pointsToCoupon(coupon)} xal qalib',
                           style: const TextStyle(color: AppDesignSystem.textMuted),
                         ),
                         trailing: unlocked && !coupon.claimed
                             ? FilledButton(
                                 onPressed: () => _claimCoupon(coupon),
-                                child: const Text('Götür'),
+                                child: const Text('Gotur'),
                               )
                             : null,
                       ),
                     );
                   }),
                   const SizedBox(height: 24),
-                  _SectionTitle(title: 'Kupon detalları'),
+                  const _SectionTitle(title: 'Kupon detallari'),
                   const SizedBox(height: 12),
                   ..._state.coupons.map(
                     (coupon) => _GlassTile(
@@ -238,7 +238,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                           color: AppDesignSystem.primary,
                         ),
                         title: Text(
-                          '${coupon.code} • ${coupon.requiredPoints} xal',
+                          '${coupon.code} - ${coupon.requiredPoints} xal',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -252,12 +252,12 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  _SectionTitle(title: 'Son bonus hərəkətləri'),
+                  const _SectionTitle(title: 'Son bonus hereketleri'),
                   const SizedBox(height: 12),
                   if (_state.entries.isEmpty)
                     const _GlassTile(
                       child: Text(
-                        'Hələ bonus hərəkəti yoxdur.',
+                        'Hele bonus hereketi yoxdur.',
                         style: TextStyle(color: AppDesignSystem.textMuted),
                       ),
                     )
@@ -279,8 +279,7 @@ class _LoyaltyPageState extends ConsumerState<LoyaltyPage> {
                           ),
                           subtitle: Text(
                             entry.createdAt.toLocal().toString().split('.').first,
-                            style:
-                                const TextStyle(color: AppDesignSystem.textMuted),
+                            style: const TextStyle(color: AppDesignSystem.textMuted),
                           ),
                           trailing: Text(
                             '+${entry.points}',
@@ -381,7 +380,7 @@ class _PromoCard extends StatelessWidget {
           const _SectionTitle(title: 'Promo kod'),
           const SizedBox(height: 8),
           const Text(
-            'Promo kod daxil et və bonus xal qazan.',
+            'Promo kod daxil et ve bonus xal qazan.',
             style: TextStyle(color: AppDesignSystem.textMuted),
           ),
           const SizedBox(height: 12),
@@ -393,14 +392,14 @@ class _PromoCard extends StatelessWidget {
                   textCapitalization: TextCapitalization.characters,
                   style: const TextStyle(color: Colors.white),
                   decoration: const InputDecoration(
-                    hintText: 'Məsələn: WELCOME10',
+                    hintText: 'Meselen: WELCOME10',
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               FilledButton(
                 onPressed: busy ? null : onApply,
-                child: Text(busy ? 'Yoxlanır...' : 'Tətbiq et'),
+                child: Text(busy ? 'Yoxlanir...' : 'Tetbiq et'),
               ),
             ],
           ),
@@ -433,7 +432,7 @@ class _ReferralCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SectionTitle(title: 'Dəvət sistemi'),
+          const _SectionTitle(title: 'Davet sistemi'),
           const SizedBox(height: 8),
           Text(
             'Kodun: $ownCode',
@@ -444,7 +443,7 @@ class _ReferralCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Paylaşım sayı: $shareCount',
+            'Paylasim sayi: $shareCount',
             style: const TextStyle(color: AppDesignSystem.textMuted),
           ),
           const SizedBox(height: 12),
@@ -458,7 +457,7 @@ class _ReferralCard extends StatelessWidget {
               const SizedBox(width: 12),
               const Expanded(
                 child: Text(
-                  'Dostunu dəvət et, o istifadə etdikdə sən də bonus qazan.',
+                  'Dostunu davet et, o istifade etdikde sen de bonus qazan.',
                   style: TextStyle(color: AppDesignSystem.textMuted),
                 ),
               ),
@@ -470,7 +469,7 @@ class _ReferralCard extends StatelessWidget {
             textCapitalization: TextCapitalization.characters,
             style: const TextStyle(color: Colors.white),
             decoration: const InputDecoration(
-              hintText: 'Dəvət kodunu daxil et',
+              hintText: 'Davet kodunu daxil et',
             ),
           ),
           const SizedBox(height: 12),
@@ -478,7 +477,7 @@ class _ReferralCard extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: FilledButton(
               onPressed: busy ? null : onRedeem,
-              child: Text(busy ? 'Göndərilir...' : 'İstifadə et'),
+              child: Text(busy ? 'Gonderilir...' : 'Istifade et'),
             ),
           ),
         ],

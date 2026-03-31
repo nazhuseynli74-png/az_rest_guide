@@ -9,7 +9,6 @@ import '../../../features/booking/booking.dart';
 import '../../../localization/app_localizations.dart';
 import '../../../models/analytics_event.dart';
 import '../../../models/menu_item.dart';
-import '../../../models/reservation_record.dart';
 import '../../../models/review.dart';
 import '../../../models/restaurant.dart';
 import '../../../theme/app_design_system.dart';
@@ -18,6 +17,7 @@ import '../../../utils/share_links.dart';
 import '../../../widgets/app_network_image.dart';
 import '../../../widgets/image_gallery.dart';
 import '../../../widgets/premium_ui.dart';
+import 'food_checkout_page.dart';
 
 class RestaurantDetailPage extends ConsumerStatefulWidget {
   final Restaurant restaurant;
@@ -30,6 +30,7 @@ class RestaurantDetailPage extends ConsumerStatefulWidget {
 
 class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
   final Set<String> _likedReviewKeys = {};
+  final Map<String, int> _cart = <String, int>{};
   List<Review> _reviews = const [];
   bool _isLoadingReviews = true;
   bool _isLoadingMoreReviews = false;
@@ -188,17 +189,36 @@ class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
   }
 
   Future<void> _openMap() async {
-    final uri =
-        widget.restaurant.latitude != null &&
-            widget.restaurant.longitude != null
-        ? Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query=${widget.restaurant.latitude},${widget.restaurant.longitude}',
-          )
-        : Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${widget.restaurant.name} ${widget.restaurant.address}')}',
-          );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+    final loc = AppLocalizations.of(context)!;
+    final latitude = widget.restaurant.latitude;
+    final longitude = widget.restaurant.longitude;
+    final hasValidCoordinates =
+        latitude != null &&
+        longitude != null &&
+        latitude.isFinite &&
+        longitude.isFinite;
+
+    final uri = hasValidCoordinates
+        ? Uri.https('www.google.com', '/maps/search/', {
+            'api': '1',
+            'query': '$latitude,$longitude',
+          })
+        : Uri.https('www.google.com', '/maps/search/', {
+            'api': '1',
+            'query': '${widget.restaurant.name} ${widget.restaurant.address}',
+          });
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            hasValidCoordinates
+                ? '${loc.translate('mapButton')} açılmadı.'
+                : loc.translate('mapNoCoordinates'),
+          ),
+        ),
+      );
     }
   }
 
@@ -275,6 +295,70 @@ class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
       const SnackBar(content: Text('Restoran mətni kopyalandı. Paylaşa bilərsən.')),
     );
   }
+
+  int _quantityFor(MenuItem item) => _cart[item.name] ?? 0;
+
+  int get _cartItemCount => _cart.values.fold(0, (sum, value) => sum + value);
+
+  double get _cartSubtotal {
+    var total = 0.0;
+    for (final item in widget.restaurant.menu) {
+      total += item.price * (_cart[item.name] ?? 0);
+    }
+    return total;
+  }
+
+  void _addToCart(MenuItem item) {
+    setState(() {
+      _cart.update(item.name, (value) => value + 1, ifAbsent: () => 1);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${item.name} səbətə əlavə edildi')),
+    );
+  }
+
+  void _removeFromCart(MenuItem item) {
+    final current = _cart[item.name] ?? 0;
+    if (current <= 0) return;
+    setState(() {
+      if (current == 1) {
+        _cart.remove(item.name);
+      } else {
+        _cart[item.name] = current - 1;
+      }
+    });
+  }
+
+  Future<void> _openCheckout() async {
+    final entries = widget.restaurant.menu
+        .where((item) => (_cart[item.name] ?? 0) > 0)
+        .map(
+          (item) => FoodCartEntry(
+            name: item.name,
+            description: item.description,
+            price: item.price,
+            quantity: _cart[item.name] ?? 0,
+          ),
+        )
+        .toList();
+    if (entries.isEmpty) return;
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FoodCheckoutPage(
+          restaurant: widget.restaurant,
+          entries: entries,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == true) {
+      setState(() => _cart.clear());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sifariş uğurla tamamlandı.')),
+      );
+    }
+  }
+
   void _showQrMenuDialog() {
     final qrData = widget.restaurant.qrMenuUrl.trim();
     if (qrData.isEmpty) return;
@@ -687,7 +771,14 @@ class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
           ],
           _SectionTitle(title: loc.translate('menuSection')),
           const SizedBox(height: 8),
-          ...restaurant.menu.map((item) => _MenuRow(item: item)),
+          ...restaurant.menu.map(
+            (item) => _MenuRow(
+              item: item,
+              quantity: _quantityFor(item),
+              onAdd: () => _addToCart(item),
+              onRemove: () => _removeFromCart(item),
+            ),
+          ),
           const SizedBox(height: 24),
           _SectionTitle(title: loc.translate('contactSection')),
           const SizedBox(height: 8),
@@ -734,7 +825,7 @@ class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
           if (restaurant.phone.isNotEmpty)
             ListTile(
               leading: const Icon(Icons.chat_outlined),
-              title: const Text('WhatsApp'),
+              title: Text(loc.translate('contactWhatsApp')),
               subtitle: Text(restaurant.phone),
               onTap: _openWhatsApp,
             ),
@@ -784,27 +875,96 @@ class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Load more reviews'),
+                  : Text(loc.translate('loadMoreReviews')),
             ),
           ],
         ],
       ),
     ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.event_available),
-        label: Text(loc.translate('reservationFloating')),
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ReservationPage(restaurant: restaurant),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (_cartItemCount > 0)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              width: 280,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF171717), Color(0xFF101010)],
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFF5E4B29)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x26000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          loc.translate(
+                            'cartSummary',
+                            args: {'count': '$_cartItemCount'},
+                          ),
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: const Color(0xFFF7EBCB),
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${_cartSubtotal.toStringAsFixed(2)} ₼',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: const Color(0xFFE0B84F),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: _openCheckout,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFE0B84F),
+                      foregroundColor: const Color(0xFF151515),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(loc.translate('checkoutTitle')),
+                  ),
+                ],
+              ),
             ),
-          );
-        },
+          FloatingActionButton.extended(
+            icon: const Icon(Icons.event_available),
+            label: Text(loc.translate('reservationFloating')),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ReservationPage(restaurant: restaurant),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildReviewCard(Review review) {
+    final loc = AppLocalizations.of(context)!;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -843,7 +1003,7 @@ class _RestaurantDetailPageState extends ConsumerState<RestaurantDetailPage> {
                           child: Text(
                             review.verificationLabel.isNotEmpty
                                 ? review.verificationLabel
-                                : 'Verified visit',
+                                : loc.translate('verifiedVisit'),
                             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                               color: AppDesignSystem.primary,
                               fontWeight: FontWeight.w700,
@@ -1175,45 +1335,123 @@ Widget _detailChip(BuildContext context, String text) {
 
 class _MenuRow extends StatelessWidget {
   final MenuItem item;
+  final int quantity;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
 
-  const _MenuRow({required this.item});
+  const _MenuRow({
+    required this.item,
+    required this.quantity,
+    required this.onAdd,
+    required this.onRemove,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151515),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0x335E4B29)),
+        ),
+        child: Row(
+          children: [
+            if (item.imageUrl.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AppNetworkImage(
+                  imageUrl: item.imageUrl,
+                  width: 68,
+                  height: 68,
+                  fit: BoxFit.cover,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  item.description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppDesignSystem.textMuted,
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  if (item.category.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
                       ),
-                ),
-              ],
+                      decoration: BoxDecoration(
+                        color: AppDesignSystem.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        item.category,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: AppDesignSystem.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    item.description,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppDesignSystem.textMuted,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${item.price.toStringAsFixed(2)} ₼',
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: AppDesignSystem.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Text(
-            '${item.price.toStringAsFixed(1)} ₼',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppDesignSystem.primary,
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF101010),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0x335E4B29)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: quantity > 0 ? onRemove : null,
+                    icon: const Icon(Icons.remove, size: 18),
+                    color: const Color(0xFFF7EBCB),
+                  ),
+                  Text(
+                    '$quantity',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                  IconButton(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add, size: 18),
+                    color: const Color(0xFFE0B84F),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1254,12 +1492,12 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
 
   String _verificationLabel(ReservationRecord reservation) {
     if (reservation.checkedInAt != null) {
-      return 'Checked in guest';
+      return AppLocalizations.of(context)!.translate('checkedInGuest');
     }
     if (reservation.depositPaid) {
-      return 'Verified visit';
+      return AppLocalizations.of(context)!.translate('verifiedVisit');
     }
-    return 'Booked guest';
+    return AppLocalizations.of(context)!.translate('bookedGuest');
   }
 
   void _addImageUrl() {
@@ -1515,7 +1753,7 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
         padding: EdgeInsets.symmetric(vertical: 12),
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       ),
-      error: (_, __) => const Text(
+      error: (_, _) => const Text(
         'Review doğrulaması yüklənmədi. Bir az sonra yenidən yoxla.',
       ),
     );

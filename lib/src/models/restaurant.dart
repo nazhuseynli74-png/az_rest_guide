@@ -39,6 +39,8 @@ class Restaurant {
   final bool isSponsored;
   final String sponsorshipTier;
   final String sponsorshipLabel;
+  final String ownerId;
+  final bool isActive;
 
   const Restaurant({
     required this.id,
@@ -77,6 +79,8 @@ class Restaurant {
     this.isSponsored = false,
     this.sponsorshipTier = 'standard',
     this.sponsorshipLabel = '',
+    this.ownerId = '',
+    this.isActive = true,
   }) : averageRating = averageRating ?? rating;
 
   factory Restaurant.fromJson(Map<String, dynamic> json) {
@@ -141,6 +145,8 @@ class Restaurant {
       isSponsored: json['isSponsored'] as bool? ?? false,
       sponsorshipTier: json['sponsorshipTier'] as String? ?? 'standard',
       sponsorshipLabel: json['sponsorshipLabel'] as String? ?? '',
+      ownerId: json['ownerId'] as String? ?? '',
+      isActive: json['isActive'] as bool? ?? true,
       rating:
           (json['rating'] as num?)?.toDouble() ??
           _calculateAverage(reviewsList),
@@ -189,6 +195,8 @@ class Restaurant {
     'isSponsored': isSponsored,
     'sponsorshipTier': sponsorshipTier,
     'sponsorshipLabel': sponsorshipLabel,
+    'ownerId': ownerId,
+    'isActive': isActive,
   };
 
   Restaurant copyWith({
@@ -228,6 +236,8 @@ class Restaurant {
     bool? isSponsored,
     String? sponsorshipTier,
     String? sponsorshipLabel,
+    String? ownerId,
+    bool? isActive,
   }) {
     return Restaurant(
       id: id ?? this.id,
@@ -266,6 +276,8 @@ class Restaurant {
       isSponsored: isSponsored ?? this.isSponsored,
       sponsorshipTier: sponsorshipTier ?? this.sponsorshipTier,
       sponsorshipLabel: sponsorshipLabel ?? this.sponsorshipLabel,
+      ownerId: ownerId ?? this.ownerId,
+      isActive: isActive ?? this.isActive,
     );
   }
 

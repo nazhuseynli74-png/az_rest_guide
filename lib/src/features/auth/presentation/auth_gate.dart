@@ -430,7 +430,7 @@ class _OnboardingPreferenceCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: selectedCity,
+            initialValue: selectedCity,
             decoration: InputDecoration(
               labelText: 'Əsas şəhər',
               filled: true,

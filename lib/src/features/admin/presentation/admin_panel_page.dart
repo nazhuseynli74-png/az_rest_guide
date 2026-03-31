@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,11 +36,67 @@ class _AdminDashboardMetrics {
     this.mostViewed,
     this.mostReserved,
     this.topRated,
+    this.totalViews = 0,
+    this.totalReservations = 0,
+    this.activeRestaurants = 0,
+    this.averageRating = 0,
+    this.weeklyViews = const [],
+    this.weeklyReservations = const [],
   });
 
   final _RestaurantDashboardItem? mostViewed;
   final _RestaurantDashboardItem? mostReserved;
   final _RestaurantDashboardItem? topRated;
+  final int totalViews;
+  final int totalReservations;
+  final int activeRestaurants;
+  final double averageRating;
+  final List<int> weeklyViews;
+  final List<int> weeklyReservations;
+}
+
+class _DashboardLegendChip extends StatelessWidget {
+  const _DashboardLegendChip({
+    required this.color,
+    required this.label,
+  });
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AdminPanelPage extends ConsumerStatefulWidget {
@@ -54,7 +111,7 @@ class AdminPanelPage extends ConsumerStatefulWidget {
 class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
   static final _emailRegExp = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$');
   static final _zipCodeRegExp = RegExp(r'^(?:AZ)?\d{4}$', caseSensitive: false);
-  static const _cityDistrictSeparator = ' Â· ';
+  static const _cityDistrictSeparator = ' • ';
   static const int _districtChipLimit = 6;
 
   final _formKey = GlobalKey<FormState>();
@@ -290,7 +347,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
   Future<void> _submitSponsorshipUpdate() async {
     final restaurant = _selectedRestaurant;
     if (restaurant == null) {
-      _showSnackBar('ÆvvÉ™lcÉ™ restoran seÃ§in.', success: false);
+      _showSnackBar('Əvvəlcə restoran seçin.', success: false);
       return;
     }
     try {
@@ -302,7 +359,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
           );
       await _loadRestaurants();
       if (!mounted) return;
-      _showSnackBar('Monetizasiya yenilÉ™ndi.');
+      _showSnackBar('Monetizasiya yeniləndi.');
     } on AppException catch (error) {
       if (!mounted) return;
       _showSnackBar(error.message, success: false);
@@ -326,6 +383,15 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
     };
     final viewCounts = <String, int>{};
     final reservationCounts = <String, int>{};
+    final now = DateTime.now();
+    final weekDays = List<DateTime>.generate(
+      7,
+      (index) => DateTime(now.year, now.month, now.day).subtract(
+        Duration(days: 6 - index),
+      ),
+    );
+    final weeklyViews = List<int>.filled(7, 0);
+    final weeklyReservations = List<int>.filled(7, 0);
 
     for (final event in analytics) {
       final restaurantId = _extractDetailValue(event.detail, 'restaurant');
@@ -335,6 +401,17 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
       switch (event.type) {
         case 'view':
           viewCounts.update(restaurantId, (value) => value + 1, ifAbsent: () => 1);
+          final eventDay = DateTime(
+            event.createdAt.year,
+            event.createdAt.month,
+            event.createdAt.day,
+          );
+          for (var i = 0; i < weekDays.length; i++) {
+            if (_isSameDay(eventDay, weekDays[i])) {
+              weeklyViews[i] += 1;
+              break;
+            }
+          }
           break;
         case 'reservation':
           reservationCounts.update(
@@ -342,6 +419,17 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             (value) => value + 1,
             ifAbsent: () => 1,
           );
+          final eventDay = DateTime(
+            event.createdAt.year,
+            event.createdAt.month,
+            event.createdAt.day,
+          );
+          for (var i = 0; i < weekDays.length; i++) {
+            if (_isSameDay(eventDay, weekDays[i])) {
+              weeklyReservations[i] += 1;
+              break;
+            }
+          }
           break;
       }
     }
@@ -387,20 +475,44 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
         restaurant: restaurant,
         value: restaurant.averageRating.round(),
         subtitle:
-            '${restaurant.averageRating.toStringAsFixed(1)} â€¢ ${restaurant.reviewCount} review',
+            '${restaurant.averageRating.toStringAsFixed(1)} • ${restaurant.reviewCount} review',
       );
     }
+
+    final totalViews = viewCounts.values.fold<int>(0, (sum, value) => sum + value);
+    final totalReservations = reservationCounts.values.fold<int>(
+      0,
+      (sum, value) => sum + value,
+    );
+    final activeRestaurants = restaurants.where((restaurant) => restaurant.isActive).length;
+    final ratedRestaurants = restaurants.where((restaurant) => restaurant.reviewCount > 0);
+    final averageRating = ratedRestaurants.isEmpty
+        ? 0.0
+        : ratedRestaurants
+                .map((restaurant) => restaurant.averageRating)
+                .reduce((a, b) => a + b) /
+            ratedRestaurants.length;
 
     return _AdminDashboardMetrics(
       mostViewed: mostViewed,
       mostReserved: mostReserved,
       topRated: topRated,
+      totalViews: totalViews,
+      totalReservations: totalReservations,
+      activeRestaurants: activeRestaurants,
+      averageRating: averageRating,
+      weeklyViews: weeklyViews,
+      weeklyReservations: weeklyReservations,
     );
   }
 
   String? _extractDetailValue(String detail, String key) {
     final match = RegExp('$key:([^\\s]+)').firstMatch(detail);
     return match?.group(1);
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
   Iterable<String> _filteredOptions(String input, List<String> options) {
@@ -528,7 +640,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
           .read(adminPanelActionsProvider.notifier)
           .submitRestaurantSubmission(submission);
       _showSnackBar(
-        message ?? 'MÉ™lumat gÃ¶ndÉ™rildi. Biz sizinlÉ™ É™laqÉ™ saxlayacaÄŸÄ±q.',
+        message ?? 'Məlumat göndərildi. Biz sizinlə əlaqə saxlayacağıq.',
       );
     } on AppException catch (error) {
       _showSnackBar(error.message, success: false);
@@ -579,13 +691,13 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
     if (url.isEmpty) return;
     if (!_isValidImageUrl(url)) {
       _showSnackBar(
-        'KeÃ§É™rli https:// vÉ™ ya http:// URL daxil edin.',
+        'Keçərli https:// və ya http:// URL daxil edin.',
         success: false,
       );
       return;
     }
     if (_draftImages.contains(url)) {
-      _showSnackBar('Bu URL artÄ±q siyahÄ±da var.', success: false);
+      _showSnackBar('Bu URL artıq siyahıda var.', success: false);
       return;
     }
     setState(() {
@@ -601,11 +713,11 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
 
   Future<void> _submitMenuUpdate() async {
     if (_selectedRestaurant == null) {
-      _showSnackBar('Restoran seÃ§in.', success: false);
+      _showSnackBar('Restoran seçin.', success: false);
       return;
     }
     if (_draftMenu.isEmpty) {
-      _showSnackBar('ÆvvÉ™lcÉ™ menyuya É™lavÉ™ edin.', success: false);
+      _showSnackBar('Əvvəlcə menyuya əlavə edin.', success: false);
       return;
     }
     try {
@@ -613,7 +725,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             restaurantId: _selectedRestaurant!.id,
             menu: List.from(_draftMenu),
           );
-      _showSnackBar(message ?? 'Menyu uÄŸurla yenilÉ™ndi.');
+      _showSnackBar(message ?? 'Menyu uğurla yeniləndi.');
       setState(() => _draftMenu.clear());
     } on AppException catch (error) {
       _showSnackBar(error.message, success: false);
@@ -626,11 +738,11 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
 
   Future<void> _submitImagesUpdate() async {
     if (_selectedRestaurant == null) {
-      _showSnackBar('Restoran seÃ§in.', success: false);
+      _showSnackBar('Restoran seçin.', success: false);
       return;
     }
     if (_draftImages.isEmpty) {
-      _showSnackBar('Yeni ÅŸÉ™kil É™lavÉ™ edin.', success: false);
+      _showSnackBar('Yeni şəkil əlavə edin.', success: false);
       return;
     }
     try {
@@ -641,8 +753,8 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             images: List.from(_draftImages),
           );
       _showSnackBar(
-        message ?? 'ÅžÉ™killÉ™r yenilÉ™ndi â€” siyahÄ±nÄ± yenilÉ™.',
-        actionLabel: 'YenilÉ™',
+        message ?? 'Şəkillər yeniləndi — siyahını yenilə.',
+        actionLabel: 'Yenilə',
         onAction: () => _loadRestaurants(),
       );
       setState(() => _draftImages.clear());
@@ -657,11 +769,11 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
 
   Future<void> _submitPriceUpdate() async {
     if (_selectedRestaurant == null) {
-      _showSnackBar('Restoran seÃ§in.', success: false);
+      _showSnackBar('Restoran seçin.', success: false);
       return;
     }
     if (_priceRangeController.text.isEmpty) {
-      _showSnackBar('QiymÉ™t aralÄ±ÄŸÄ±nÄ± daxil edin.', success: false);
+      _showSnackBar('Qiymət aralığını daxil edin.', success: false);
       return;
     }
     try {
@@ -671,7 +783,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             restaurantId: _selectedRestaurant!.id,
             priceRange: _priceRangeController.text.trim(),
           );
-      _showSnackBar(message ?? 'QiymÉ™t aralÄ±ÄŸÄ± yenilÉ™ndi.');
+      _showSnackBar(message ?? 'Qiymət aralığı yeniləndi.');
     } on AppException catch (error) {
       _showSnackBar(error.message, success: false);
     } catch (error) {
@@ -683,12 +795,12 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
 
   Future<void> _submitAvailabilityUpdate() async {
     if (_selectedRestaurant == null) {
-      _showSnackBar('Restoran seÃ§in.', success: false);
+      _showSnackBar('Restoran seçin.', success: false);
       return;
     }
     final availability = _parseAvailability(_availabilityController.text);
     if (availability.isEmpty) {
-      _showSnackBar('MÉ™sÉ™lÉ™n: 18:00:true,19:00:false', success: false);
+      _showSnackBar('Məsələn: 18:00:true,19:00:false', success: false);
       return;
     }
     try {
@@ -698,7 +810,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             restaurantId: _selectedRestaurant!.id,
             availability: availability,
           );
-      _showSnackBar(message ?? 'BoÅŸ masa saatlarÄ± yenilÉ™ndi.');
+      _showSnackBar(message ?? 'Boş masa saatları yeniləndi.');
     } on AppException catch (error) {
       _showSnackBar(error.message, success: false);
     } catch (error) {
@@ -1086,23 +1198,26 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
-      child: Row(
+      child: Wrap(
+        spacing: AppSpacing.small,
+        runSpacing: AppSpacing.small,
         children: [
-          Expanded(
+          SizedBox(
+            width: 220,
             child: ElevatedButton(
               onPressed: () =>
-                  _showSnackBar('QÉ™bul É™mÉ™liyyatÄ± hÉ™lÉ™ tamamlanmayÄ±b.'),
-              child: const Text('QÉ™bul et'),
+                  _showSnackBar('Qəbul əməliyyatı hələ tamamlanmayıb.'),
+              child: const Text('Qəbul et'),
             ),
           ),
-          const SizedBox(width: AppSpacing.small),
-          Expanded(
+          SizedBox(
+            width: 220,
             child: OutlinedButton(
               onPressed: () => _showSnackBar(
-                'RÉ™dd É™mÉ™liyyatÄ± hÉ™lÉ™ dÉ™stÉ™klÉ™nmir.',
+                'Rədd əməliyyatı hələ dəstəklənmir.',
                 success: false,
               ),
-              child: const Text('RÉ™dd et'),
+              child: const Text('Rədd et'),
             ),
           ),
         ],
@@ -1132,15 +1247,42 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             ),
             const SizedBox(height: AppSpacing.small),
             if (restaurant == null)
-              const Text('Restoran seÃ§in ki, menyunu redaktÉ™ edÉ™ bilÉ™siniz.')
+              const Text('Restoran seçin ki, menyunu redaktə edə biləsiniz.')
             else ...[
+              if (_isLoadingProfileMetrics)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_profileMetrics != null) ...[
+                _buildProfileAnalytics(_profileMetrics!),
+                const SizedBox(height: AppSpacing.medium),
+              ],
+              if (_isLoadingAdminDashboard)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_adminDashboardMetrics != null) ...[
+                _buildRestaurantPerformance(_adminDashboardMetrics!),
+                const SizedBox(height: AppSpacing.medium),
+              ],
+              if (_isLoadingMonitorEntries)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_monitorEntries.isNotEmpty) ...[
+                _buildMonitorSection(_monitorEntries),
+                const SizedBox(height: AppSpacing.medium),
+              ],
               Text(
-                'HazÄ±rkÄ± menyu (${restaurant.menu.length})',
+                'Hazırkı menyu (${restaurant.menu.length})',
                 style: textTheme.titleMedium?.copyWith(color: Colors.white),
               ),
               const SizedBox(height: AppSpacing.small),
               restaurant.menu.isEmpty
-                  ? const Text('RestoranÄ±n menyusu hÉ™lÉ™ boÅŸdur.')
+                  ? const Text('Restoranın menyusu hələ boşdur.')
                   : Column(
                       children: restaurant.menu
                           .map((item) => _buildMenuLine(context, item))
@@ -1150,7 +1292,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             ],
             const SizedBox(height: AppSpacing.small),
             const Text(
-              'HazÄ±rkÄ± ÅŸÉ™killÉ™r',
+              'Hazırkı şəkillər',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
@@ -1158,7 +1300,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             ),
             const SizedBox(height: AppSpacing.small),
             if (restaurant == null || restaurant.images.isEmpty)
-              const Text('ÅžÉ™killÉ™r hÉ™lÉ™ yoxdur.')
+              const Text('Şəkillər hələ yoxdur.')
             else
               Wrap(
                 spacing: 8,
@@ -1167,7 +1309,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
               ),
             const SizedBox(height: AppSpacing.medium),
             const Text(
-              'Yeni yemÉ™k É™lavÉ™ et',
+              'Yeni yemək əlavə et',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
@@ -1179,7 +1321,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                 Expanded(
                   child: TextField(
                     controller: _menuNameController,
-                    decoration: const InputDecoration(labelText: 'YemÉ™k adÄ±'),
+                    decoration: const InputDecoration(labelText: 'Yemək adı'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1187,7 +1329,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                   child: TextField(
                     controller: _menuPriceController,
                     decoration: const InputDecoration(
-                      labelText: 'QiymÉ™t (AZN)',
+                      labelText: 'Qiymət (AZN)',
                     ),
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1199,13 +1341,13 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             TextField(
               controller: _menuDescriptionController,
               decoration: const InputDecoration(
-                labelText: 'YemÉ™k tÉ™sviri (istÉ™yÉ™ baÄŸlÄ±)',
+                labelText: 'Yemək təsviri (istəyə bağlı)',
               ),
               maxLines: 2,
             ),
             const SizedBox(height: AppSpacing.medium),
             Text(
-              'PlanlaÅŸdÄ±rÄ±lmÄ±ÅŸ yemÉ™klÉ™r (${_draftMenu.length})',
+              'Planlaşdırılmış yeməklər (${_draftMenu.length})',
               style: textTheme.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.small),
@@ -1216,7 +1358,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                   ? [
                       Chip(
                         label: Text(
-                          'Yeni yemÉ™k daxil edin',
+                          'Yeni yemək daxil edin',
                           style: textTheme.bodyMedium?.copyWith(
                             color: Colors.grey[600],
                           ),
@@ -1227,7 +1369,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                         .map(
                           (menuItem) => InputChip(
                             label: Text(
-                              '${menuItem.name} (${menuItem.price.toStringAsFixed(1)} â‚¼)',
+                              '${menuItem.name} (${menuItem.price.toStringAsFixed(1)} ₼)',
                             ),
                             onDeleted: () {
                               setState(() {
@@ -1243,17 +1385,18 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => setState(() => _draftMenu.clear()),
-                  child: const Text('Preview tÉ™mizlÉ™'),
+                  child: const Text('Preview təmizlə'),
                 ),
               ),
             const SizedBox(height: AppSpacing.small),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
               children: [
                 ElevatedButton(
                   onPressed: _addMenuItemPreview,
-                  child: const Text('Menyuya É™lavÉ™ et'),
+                  child: const Text('Menyuya əlavə et'),
                 ),
-                const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: isSendingMenu ? null : _submitMenuUpdate,
                   child: isSendingMenu
@@ -1262,34 +1405,37 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('ServerÉ™ gÃ¶ndÉ™r'),
+                      : const Text('Serverə göndər'),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.medium),
             const Text(
-              'Yeni ÅŸÉ™kil É™lavÉ™ et',
+              'Yeni şəkil əlavə et',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
               ),
             ),
             const SizedBox(height: AppSpacing.small),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 220, maxWidth: 420),
                   child: TextField(
-                    controller: _imageUrlController,
-                    decoration: const InputDecoration(
-                      labelText: 'ÅžÉ™kil URL',
-                      hintText: 'https://',
-                    ),
+                      controller: _imageUrlController,
+                      decoration: const InputDecoration(
+                        labelText: 'Şəkil URL',
+                        hintText: 'https://',
+                      ),
                   ),
                 ),
-                const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: _addImagePreview,
-                  child: const Text('Preview É™lavÉ™ et'),
+                  child: const Text('Preview əlavə et'),
                 ),
               ],
             ),
@@ -1301,7 +1447,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                   ? [
                       Chip(
                         label: Text(
-                          'ÅžÉ™kil URL daxil edin',
+                          'Şəkil URL daxil edin',
                           style: textTheme.bodyMedium?.copyWith(
                             color: Colors.grey[600],
                           ),
@@ -1330,7 +1476,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('ÅžÉ™killÉ™ri serverÉ™ gÃ¶ndÉ™r'),
+                    : const Text('Şəkilləri serverə göndər'),
               ),
             ),
           ],
@@ -1479,7 +1625,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
         Column(
           children: metrics.recentReservations.map((event) {
             final restaurantName =
-                ProfileAnalytics.parseRestaurantName(event.detail) ?? 'â€”';
+                ProfileAnalytics.parseRestaurantName(event.detail) ?? '—';
             final schedule = ProfileAnalytics.parseReservationScheduled(
               event.detail,
             );
@@ -1522,7 +1668,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
           runSpacing: 8,
           children: metrics.recentFavorites.map((event) {
             final name =
-                ProfileAnalytics.parseRestaurantName(event.detail) ?? 'â€”';
+                ProfileAnalytics.parseRestaurantName(event.detail) ?? '—';
             final action = ProfileAnalytics.parseFavoriteAction(event.detail);
             final labelKey = action == 'removed'
                 ? 'favoriteActionRemoved'
@@ -1547,32 +1693,32 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
       child: _panel(
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CircleAvatar(
                 radius: 16,
                 backgroundColor: color.withValues(alpha: color.a * 0.2),
                 child: Icon(icon, size: 18, color: color),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      value,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: _panelTextColor,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 12),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _panelTextColor,
                 ),
               ),
             ],
@@ -1604,18 +1750,22 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
   }
 
   Widget _buildRestaurantPerformance(_AdminDashboardMetrics metrics) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compact = screenWidth < 720;
+    final summaryWidth = compact ? ((screenWidth - 48) / 2).clamp(150.0, 320.0) : 170.0;
+    final performanceWidth = compact ? screenWidth - 32 : 240.0;
     final cards = [
       if (metrics.mostViewed != null)
         _performanceCard(
-          title: 'Æn Ã§ox baxÄ±lan',
+          title: 'Ən çox baxılan',
           item: metrics.mostViewed!,
           icon: Icons.visibility_outlined,
           color: Colors.indigo,
-          valueLabel: '${metrics.mostViewed!.value} baxÄ±ÅŸ',
+          valueLabel: '${metrics.mostViewed!.value} baxış',
         ),
       if (metrics.mostReserved != null)
         _performanceCard(
-          title: 'Æn Ã§ox rezervasiya',
+          title: 'Ən çox rezervasiya',
           item: metrics.mostReserved!,
           icon: Icons.event_seat_outlined,
           color: Colors.teal,
@@ -1623,7 +1773,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
         ),
       if (metrics.topRated != null)
         _performanceCard(
-          title: 'Æn yÃ¼ksÉ™k reytinq',
+          title: 'Ən yüksək reytinq',
           item: metrics.topRated!,
           icon: Icons.workspace_premium_outlined,
           color: Colors.amber[800]!,
@@ -1636,27 +1786,330 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'Statistik dashboard',
-              style: Theme.of(context).textTheme.titleLarge,
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF231A12), Color(0xFF15120F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            const Spacer(),
-            IconButton(
-              onPressed: _loadAdminDashboard,
-              icon: const Icon(Icons.refresh),
-              tooltip: 'YenilÉ™',
-            ),
-          ],
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFF5E4B29)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x3315100B),
+                blurRadius: 24,
+                offset: Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppDesignSystem.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.insights_rounded,
+                  color: AppDesignSystem.primary,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Statistik dashboard',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Platform performansını, rezervasiya trendini və ən güclü restoranları bir baxışda göstərir.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: _panelTextColor,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: _loadAdminDashboard,
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Yenilə',
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.small),
         Wrap(
           spacing: AppSpacing.small,
           runSpacing: AppSpacing.small,
-          children: cards,
+          children: [
+            _adminSummaryChip(
+              icon: Icons.visibility_outlined,
+              label: 'Ümumi baxış',
+              value: '${metrics.totalViews}',
+              width: summaryWidth,
+            ),
+            _adminSummaryChip(
+              icon: Icons.event_available_outlined,
+              label: 'Ümumi rezervasiya',
+              value: '${metrics.totalReservations}',
+              width: summaryWidth,
+            ),
+            _adminSummaryChip(
+              icon: Icons.storefront_outlined,
+              label: 'Aktiv restoran',
+              value: '${metrics.activeRestaurants}',
+              width: summaryWidth,
+            ),
+            _adminSummaryChip(
+              icon: Icons.star_outline,
+              label: 'Orta reytinq',
+              value: metrics.averageRating == 0
+                  ? '0.0'
+                  : metrics.averageRating.toStringAsFixed(1),
+              width: summaryWidth,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.medium),
+        _panel(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Son 7 günlük trend',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Qızılı xətt baxışları, firuzəyi xətt rezervasiyaları göstərir.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: _panelTextColor,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: const [
+                    _DashboardLegendChip(
+                      color: Color(0xFFE0B84F),
+                      label: 'Baxışlar',
+                    ),
+                    _DashboardLegendChip(
+                      color: Color(0xFF6DD3CE),
+                      label: 'Rezervasiyalar',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(10, 14, 14, 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF17130F),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+                  ),
+                  child: SizedBox(
+                    height: compact ? 200 : 220,
+                    child: _buildAdminDashboardChart(metrics),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.medium),
+        Wrap(
+          spacing: AppSpacing.small,
+          runSpacing: AppSpacing.small,
+          children: cards
+              .map((card) => SizedBox(width: performanceWidth, child: card))
+              .toList(),
         ),
       ],
+    );
+  }
+
+  Widget _adminSummaryChip({
+    required IconData icon,
+    required String label,
+    required String value,
+    required double width,
+  }) {
+    return Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1F1914), Color(0xFF17130F)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF5E4B29)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22110D09),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: AppDesignSystem.primary.withValues(alpha: 0.14),
+            child: Icon(icon, color: AppDesignSystem.primary, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: const TextStyle(color: _panelTextColor, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdminDashboardChart(_AdminDashboardMetrics metrics) {
+    final maxViews = metrics.weeklyViews.isEmpty ? 0 : metrics.weeklyViews.reduce(math.max);
+    final maxReservations = metrics.weeklyReservations.isEmpty
+        ? 0
+        : metrics.weeklyReservations.reduce(math.max);
+    final maxY = math.max(4, math.max(maxViews, maxReservations) + 2).toDouble();
+
+    List<FlSpot> toSpots(List<int> values) {
+      return values.asMap().entries
+          .map((entry) => FlSpot(entry.key.toDouble(), entry.value.toDouble()))
+          .toList();
+    }
+
+    return LineChart(
+      LineChartData(
+        minX: 0,
+        maxX: 6,
+        minY: 0,
+        maxY: maxY,
+        borderData: FlBorderData(show: false),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) => FlLine(
+            color: Colors.white.withValues(alpha: 0.08),
+            strokeWidth: 1,
+          ),
+        ),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 30,
+              interval: math.max(1, (maxY / 4).ceil()).toDouble(),
+              getTitlesWidget: (value, meta) => Text(
+                value.toInt().toString(),
+                style: const TextStyle(color: _panelTextColor, fontSize: 11),
+              ),
+            ),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              getTitlesWidget: (value, meta) {
+                const labels = ['B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş', 'B'];
+                final index = value.toInt();
+                if (index < 0 || index >= labels.length) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    labels[index],
+                    style: const TextStyle(color: _panelTextColor, fontSize: 11),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => const Color(0xFF231A12),
+          ),
+        ),
+        extraLinesData: ExtraLinesData(
+          horizontalLines: [
+            HorizontalLine(
+              y: 0,
+              color: Colors.white.withValues(alpha: 0.08),
+              strokeWidth: 1,
+            ),
+          ],
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: toSpots(metrics.weeklyViews),
+            isCurved: true,
+            color: const Color(0xFFE0B84F),
+            barWidth: 3,
+            isStrokeCapRound: true,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              color: const Color(0xFFE0B84F).withValues(alpha: 0.12),
+            ),
+          ),
+          LineChartBarData(
+            spots: toSpots(metrics.weeklyReservations),
+            isCurved: true,
+            color: const Color(0xFF6DD3CE),
+            barWidth: 3,
+            isStrokeCapRound: true,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              color: const Color(0xFF6DD3CE).withValues(alpha: 0.12),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1667,70 +2120,74 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
     required Color color,
     required String valueLabel,
   }) {
-    return SizedBox(
-      width: 240,
-      child: _panel(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: color.withValues(alpha: 0.14),
-                    child: Icon(icon, color: color),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
+    return _panel(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: color.withValues(alpha: 0.14),
+                  child: Icon(icon, color: color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
                   ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              item.restaurant.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
-              const SizedBox(height: 14),
-              Text(
-                item.restaurant.name,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${item.restaurant.city} • ${item.restaurant.category}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: _panelTextColor),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                valueLabel,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: color,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                '${item.restaurant.city} â€¢ ${item.restaurant.category}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: _panelTextColor),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  valueLabel,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1752,17 +2209,18 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
       children: [
         Row(
           children: [
-            Text(
-              'REST monitorinqi',
-              style: Theme.of(context).textTheme.titleLarge,
+            Expanded(
+              child: Text(
+                'REST monitorinqi',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
             ),
-            const Spacer(),
             IconButton(
               onPressed: () {
                 _loadMonitorEntries();
               },
               icon: const Icon(Icons.sync),
-              tooltip: 'YenilÉ™',
+              tooltip: 'Yenilə',
             ),
           ],
         ),
@@ -1781,7 +2239,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                   _loadRestaurants();
                 },
                 icon: const Icon(Icons.sync_alt),
-                label: const Text('SinxronizasiyanÄ± tÉ™krar et'),
+                label: const Text('Sinxronizasiyanı təkrar et'),
               ),
             ),
           ],
@@ -1799,9 +2257,11 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     success ? Icons.check_circle : Icons.error_outline,
@@ -1841,7 +2301,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
                   onPressed: () {
                     _loadRestaurants();
                   },
-                  child: const Text('YenidÉ™n yoxla'),
+                  child: const Text('Yenidən yoxla'),
                 ),
               ),
             ],
@@ -1857,14 +2317,14 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
 
   static const Map<String, String> _monitorLabels = {
     'fetchRestaurants': 'Restoran siyahisi',
-    'fetchRecommendations': 'TÃ¶vsiyÉ™lÉ™r',
-    'submitRestaurant': 'Restoran gÃ¶ndÉ™riÅŸi',
-    'updateMenu': 'Menyu yenilÉ™nmÉ™si',
-    'updatePriceRange': 'QiymÉ™t aralÄ±ÄŸÄ±',
-    'updateAvailability': 'BoÅŸ masa saatlarÄ±',
-    'updateImages': 'ÅžÉ™kil yenilÉ™nmÉ™si',
+    'fetchRecommendations': 'Tövsiyələr',
+    'submitRestaurant': 'Restoran göndərişi',
+    'updateMenu': 'Menyu yenilənməsi',
+    'updatePriceRange': 'Qiymət aralığı',
+    'updateAvailability': 'Boş masa saatları',
+    'updateImages': 'Şəkil yenilənməsi',
     'submitReservation': 'Rezervasiya',
-    'submitReview': 'RÉ™y gÃ¶ndÉ™rilmÉ™si',
+    'submitReview': 'Rəy göndərilməsi',
   };
 
   Widget _buildRestaurantImage(String url) {
@@ -1907,7 +2367,7 @@ class _AdminPanelPageState extends ConsumerState<AdminPanelPage> {
             ),
           ),
           Text(
-            '${item.price.toStringAsFixed(1)} â‚¼',
+            '${item.price.toStringAsFixed(1)} ₼',
             style: textTheme.bodyLarge,
           ),
         ],

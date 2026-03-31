@@ -57,6 +57,11 @@ dependencies:
   speech_to_text: ^7.3.0
   qr_flutter: ^4.0.0
   cached_network_image: ^3.4.1
+  firebase_storage: ^12.4.10
+  file_picker: ^8.1.7
+  fl_chart: ^0.69.2
+  pdf: ^3.11.1
+  share_plus: ^10.1.2
 
 dev_dependencies:
   flutter_test:

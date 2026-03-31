@@ -446,18 +446,6 @@ class _CityRestaurantsPageState extends ConsumerState<CityRestaurantsPage> {
     return categories;
   }
 
-  Widget _priceChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-    );
-  }
-
   Future<void> _showModernFilters(
     List<Restaurant> restaurants,
     RestaurantDiscoveryState discovery,
@@ -843,7 +831,7 @@ class _CityRestaurantsPageState extends ConsumerState<CityRestaurantsPage> {
               'locationDenied',
               args: {'error': appErrorMessage(error)},
             ) ??
-            'Yer tapilmadi.';
+            'Yer tapilmadi';
       });
       controller.setNearbyOnly(false);
     }

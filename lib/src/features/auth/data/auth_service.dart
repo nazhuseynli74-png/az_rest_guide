@@ -5,6 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../domain/app_contracts.dart';
+import '../../../notifications/notification_service.dart';
 import '../../../utils/app_exception.dart';
 
 class AuthService implements AuthGateway {
@@ -60,6 +61,7 @@ class AuthService implements AuthGateway {
   @override
   Future<bool> emailAccountExists(String email) async {
     try {
+      // ignore: deprecated_member_use
       final methods = await _auth.fetchSignInMethodsForEmail(email);
       return methods.isNotEmpty;
     } on FirebaseAuthException catch (error) {
@@ -225,6 +227,7 @@ class AuthService implements AuthGateway {
       payload,
       SetOptions(merge: true),
     );
+    await NotificationService.instance.getToken();
   }
 
   String _fallbackDisplayName(String? email) {

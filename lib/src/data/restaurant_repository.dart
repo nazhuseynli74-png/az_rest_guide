@@ -49,16 +49,14 @@ class RestaurantRepository implements RestaurantGateway {
   }
 
   Future<List<Restaurant>> _loadMerged() async {
-    final base = await _loadBaseData();
-    final submissions = await _submissionStore.load();
-    if (submissions.isEmpty) return base;
-    return [...base, ...submissions.map((entry) => entry.toRestaurant())];
+    return _loadBaseData();
   }
 
   @override
   Future<List<Restaurant>> fetchAll() async {
     await syncPendingActions();
-    return _cache ??= await _loadMerged();
+    final items = _cache ??= await _loadMerged();
+    return items.where((restaurant) => restaurant.isActive).toList();
   }
 
   @override
@@ -74,20 +72,85 @@ class RestaurantRepository implements RestaurantGateway {
 
   @override
   Future<String?> addSubmission(RestaurantSubmission submission) async {
+    final normalized = submission.id.isEmpty
+        ? submission.copyWith(
+            id:
+                '${submission.restaurant.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-')}-${submission.createdAt.millisecondsSinceEpoch}',
+          )
+        : submission;
     String? message;
     try {
-      message = await _apiClient.submitRestaurant(submission);
+      message = await _apiClient.submitRestaurant(normalized);
     } catch (_) {
       await _offlineSyncStore.enqueue(
         type: 'submission',
-        payload: submission.toJson(),
+        payload: normalized.toJson(),
       );
-      await _storeSubmission(submission);
+      await _storeSubmission(normalized);
       return 'Restoran məlumatları lokal olaraq yadda saxlanıldı. Şəbəkə bərpa olunanda göndəriləcək.';
     }
 
-    await _storeSubmission(submission);
+    await _storeSubmission(normalized);
     return message ?? 'Restoran uğurla göndərildi.';
+  }
+
+  @override
+  Future<void> approveSubmission({
+    required RestaurantSubmission submission,
+    required String reviewedBy,
+  }) async {
+    final approved = submission.copyWith(
+      status: 'approved',
+      reviewedAt: DateTime.now(),
+      reviewedBy: reviewedBy,
+    );
+    await _submissionStore.update(approved);
+    final restaurant = approved.toRestaurant();
+    final restaurants = await _loadBaseData();
+    final index = restaurants.indexWhere((item) => item.id == restaurant.id);
+    if (index == -1) {
+      restaurants.insert(0, restaurant);
+    } else {
+      restaurants[index] = restaurant;
+    }
+    _cache = restaurants;
+    await _offlineSyncStore.saveRestaurantCache(
+      restaurants.map((item) => item.toJson()).toList(),
+    );
+  }
+
+  @override
+  Future<void> rejectSubmission({
+    required RestaurantSubmission submission,
+    required String reviewedBy,
+    String note = '',
+  }) async {
+    await _submissionStore.update(
+      submission.copyWith(
+        status: 'rejected',
+        reviewedAt: DateTime.now(),
+        reviewedBy: reviewedBy,
+        reviewNote: note,
+      ),
+    );
+  }
+
+  @override
+  Future<void> setRestaurantActive({
+    required String restaurantId,
+    required bool isActive,
+  }) async {
+    await _updateCachedRestaurant(
+      restaurantId,
+      (restaurant) => restaurant.copyWith(isActive: isActive),
+    );
+    await _offlineSyncStore.enqueue(
+      type: 'restaurant_status',
+      payload: {
+        'restaurantId': restaurantId,
+        'isActive': isActive,
+      },
+    );
   }
 
   @override
@@ -175,6 +238,33 @@ class RestaurantRepository implements RestaurantGateway {
   }
 
   @override
+  Future<String?> updateQrMenuUrl(String restaurantId, String qrMenuUrl) async {
+    try {
+      final message = await _apiClient.updateQrMenuUrl(restaurantId, qrMenuUrl);
+      await _updateCachedRestaurant(
+        restaurantId,
+        (restaurant) => restaurant.copyWith(qrMenuUrl: qrMenuUrl),
+      );
+      _cache = null;
+      await fetchAll();
+      return message;
+    } catch (_) {
+      await _offlineSyncStore.enqueue(
+        type: 'qr_menu_update',
+        payload: {
+          'restaurantId': restaurantId,
+          'qrMenuUrl': qrMenuUrl,
+        },
+      );
+      await _updateCachedRestaurant(
+        restaurantId,
+        (restaurant) => restaurant.copyWith(qrMenuUrl: qrMenuUrl),
+      );
+      return 'PDF link lokal olaraq yenilendi. Sebeke berpa olunanda sinxronlasacaq.';
+    }
+  }
+
+  @override
   Future<String?> updateAvailability(
     String restaurantId,
     Map<String, bool> availability,
@@ -246,8 +336,18 @@ class RestaurantRepository implements RestaurantGateway {
   }
 
   @override
-  Future<List<ReservationRecord>> fetchReservations() {
-    return _reservationStore.load();
+  Future<List<ReservationRecord>> fetchReservations({
+    int limit = 200,
+    DateTime? startAfterCreatedAt,
+  }) async {
+    final items = await _reservationStore.load()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final filtered = startAfterCreatedAt == null
+        ? items
+        : items
+            .where((reservation) => reservation.createdAt.isBefore(startAfterCreatedAt))
+            .toList();
+    return filtered.take(limit).toList();
   }
 
   @override
@@ -429,6 +529,7 @@ class RestaurantRepository implements RestaurantGateway {
           case 'availability_update':
           case 'sponsorship_update':
           case 'review_reply':
+          case 'restaurant_status':
             processedIds.add(action.id);
             break;
         }

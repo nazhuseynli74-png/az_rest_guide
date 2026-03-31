@@ -16,6 +16,18 @@ service cloud.firestore {
       );
     }
 
+    function isOwnerRole() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "owner";
+    }
+
+    function canManageRestaurant(restaurantId) {
+      return isAdmin() || (
+        isOwnerRole() &&
+        get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid
+      );
+    }
+
     match /users/{userId} {
       allow read, update, delete: if isOwner(userId);
       allow create: if isOwner(userId);
@@ -32,6 +44,11 @@ service cloud.firestore {
       match /activity/{activityId} {
         allow read, create: if isOwner(userId);
         allow update, delete: if false;
+      }
+
+      match /supportTickets/{ticketId} {
+        allow read, create, update: if isOwner(userId);
+        allow delete: if false;
       }
 
       match /recommendationSignals/{signalId} {
@@ -80,21 +97,21 @@ service cloud.firestore {
 
     match /restaurants/{restaurantId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if canManageRestaurant(restaurantId);
 
       match /menuItems/{itemId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if canManageRestaurant(restaurantId);
       }
 
       match /photos/{photoId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if canManageRestaurant(restaurantId);
       }
 
       match /campaigns/{campaignId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if canManageRestaurant(restaurantId);
       }
 
       match /reservations/{reservationId} {
@@ -103,8 +120,8 @@ service cloud.firestore {
         allow create: if isSignedIn() &&
           request.resource.data.userId == request.auth.uid;
         allow update: if isSignedIn() &&
-          (resource.data.userId == request.auth.uid || isAdmin());
-        allow delete: if isAdmin();
+          (resource.data.userId == request.auth.uid || canManageRestaurant(restaurantId));
+        allow delete: if canManageRestaurant(restaurantId);
       }
 
       match /reviews/{reviewId} {
@@ -112,7 +129,7 @@ service cloud.firestore {
         allow create: if isSignedIn() &&
           request.resource.data.userId == request.auth.uid;
         allow update, delete: if isSignedIn() &&
-          (isAdmin() || resource.data.userId == request.auth.uid);
+          (canManageRestaurant(restaurantId) || resource.data.userId == request.auth.uid);
       }
     }
   }

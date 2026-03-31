@@ -12,6 +12,35 @@ import 'package:az_rest_guide/src/theme/app_design_system.dart';
 class HomeAppDrawer extends ConsumerWidget {
   const HomeAppDrawer({super.key});
 
+  Widget _ordersBadge(
+    int count, {
+    required Color backgroundColor,
+    required Color foregroundColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x332C2213),
+            blurRadius: 12,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Text(
+        '$count',
+        style: TextStyle(
+          color: foregroundColor,
+          fontWeight: FontWeight.w800,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
   Widget _drawerTile({
     required IconData icon,
     required Widget title,
@@ -240,9 +269,32 @@ class HomeAppDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context)!;
+    final userRole = ref.watch(currentUserRoleProvider).valueOrNull ?? AppUserRole.guest;
     final locale = ref.watch(localeControllerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final accessibility = ref.watch(accessibilityControllerProvider);
+    final paymentHistory = ref.watch(paymentHistoryProvider);
+    final orderCount = paymentHistory.maybeWhen(
+      data: (payments) => payments
+          .where(
+            (payment) =>
+                payment.type == 'food_order' &&
+                payment.status != 'failed' &&
+                payment.status != 'canceled',
+          )
+          .length,
+      orElse: () => 0,
+    );
+    final activeOrderCount = paymentHistory.maybeWhen(
+      data: (payments) => payments
+          .where(
+            (payment) =>
+                payment.type == 'food_order' &&
+                (payment.status == 'pending' || payment.status == 'processing'),
+          )
+          .length,
+      orElse: () => 0,
+    );
     return Drawer(
       backgroundColor: const Color(0xFF12110F),
       child: SafeArea(
@@ -296,6 +348,14 @@ class HomeAppDrawer extends ConsumerWidget {
             _drawerTile(
               icon: Icons.storefront_outlined,
               title: Text(loc.translate('ownerDashboardTitle')),
+              subtitle: Text(
+                userRole == AppUserRole.owner || userRole == AppUserRole.admin
+                    ? loc.translate('ownerAddRestaurantSubtitle')
+                    : loc.translate('ownerAccessDenied'),
+                style: const TextStyle(color: Color(0xFFB9A98C)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               onTap: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(
@@ -306,6 +366,14 @@ class HomeAppDrawer extends ConsumerWidget {
             _drawerTile(
               icon: Icons.admin_panel_settings,
               title: Text(loc.translate('drawerAdmin')),
+              subtitle: Text(
+                userRole == AppUserRole.admin
+                    ? loc.translate('adminDashboardTitle')
+                    : loc.translate('adminOnlyPanel'),
+                style: const TextStyle(color: Color(0xFFB9A98C)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               onTap: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(
@@ -313,6 +381,17 @@ class HomeAppDrawer extends ConsumerWidget {
                 );
               },
             ),
+            if (userRole == AppUserRole.owner || userRole == AppUserRole.admin)
+              _drawerTile(
+                icon: Icons.support_agent_outlined,
+                title: Text(loc.translate('navSupportInbox')),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SupportInboxPage()),
+                  );
+                },
+              ),
             _drawerTile(
               icon: Icons.favorite,
               title: Text(loc.translate('drawerFavorites')),
@@ -324,8 +403,41 @@ class HomeAppDrawer extends ConsumerWidget {
               },
             ),
             _drawerTile(
+              icon: Icons.auto_awesome_outlined,
+              title: Text(loc.translate('navGrowthHub')),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const GrowthCenterPage()),
+                );
+              },
+            ),
+            _drawerTile(
+              icon: Icons.receipt_long_outlined,
+              title: Text(loc.translate('navMyOrders')),
+              trailing: activeOrderCount > 0
+                  ? _ordersBadge(
+                      activeOrderCount,
+                      backgroundColor: const Color(0xFFE28B2D),
+                      foregroundColor: Colors.white,
+                    )
+                  : orderCount > 0
+                      ? _ordersBadge(
+                          orderCount,
+                          backgroundColor: AppDesignSystem.primary,
+                          foregroundColor: const Color(0xFF16120D),
+                        )
+                      : null,
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MyOrdersPage()),
+                );
+              },
+            ),
+            _drawerTile(
               icon: Icons.workspace_premium_outlined,
-              title: const Text('Loyalty & Bonus'),
+              title: Text(loc.translate('navLoyaltyBonus')),
               onTap: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(

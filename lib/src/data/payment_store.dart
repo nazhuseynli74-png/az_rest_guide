@@ -37,4 +37,19 @@ class PaymentStore {
       json.encode(payments.map((entry) => entry.toJson()).toList()),
     );
   }
+
+  Future<void> update(PaymentRecord record) async {
+    final payments = await load();
+    final index = payments.indexWhere((entry) => entry.id == record.id);
+    if (index == -1) {
+      payments.insert(0, record);
+    } else {
+      payments[index] = record;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _storageKey,
+      json.encode(payments.map((entry) => entry.toJson()).toList()),
+    );
+  }
 }

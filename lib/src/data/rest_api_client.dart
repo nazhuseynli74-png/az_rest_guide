@@ -218,6 +218,29 @@ class RestApiClient {
     }
   }
 
+  Future<String?> updateQrMenuUrl(
+    String restaurantId,
+    String qrMenuUrl,
+  ) async {
+    final uri = Uri.parse('$kApiBaseUrl/restaurants/$restaurantId/qr-menu');
+    try {
+      final response = await _client.patch(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'qrMenuUrl': qrMenuUrl}),
+      );
+      if (response.statusCode >= 400) {
+        await _monitor.logFailure('updateQrMenuUrl', 'Status ${response.statusCode}');
+        throw ApiException('PDF link yenilenmedi (${response.statusCode})');
+      }
+      await _monitor.logSuccess('updateQrMenuUrl', 'Status ${response.statusCode}');
+      return _extractMessage(response);
+    } catch (error) {
+      await _monitor.logFailure('updateQrMenuUrl', error.toString());
+      throw _mapApiError(error, fallback: 'PDF link yenilenmedi.');
+    }
+  }
+
   Future<String?> submitReservation(ReservationRequest request) async {
     final uri = Uri.parse('$kApiBaseUrl/reservations');
     try {

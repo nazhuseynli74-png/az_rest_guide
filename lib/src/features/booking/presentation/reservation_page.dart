@@ -210,7 +210,7 @@ class _ReservationPageState extends ConsumerState<ReservationPage> {
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Earliest slot hazırdır. Sadəcə kontaktı daxil edib rezervasiyanı tamamla.'),
+          content: Text('Earliest slot hazirdir. Sadece kontakti daxil edib rezervasiyani tamamla.'),
         ),
       );
     }
@@ -996,7 +996,7 @@ class _ReservationHero extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${restaurant.city} • ${restaurant.address}',
+            '${restaurant.city} - ${restaurant.address}',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: AppDesignSystem.textMuted,
             ),

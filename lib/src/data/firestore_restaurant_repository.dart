@@ -69,7 +69,8 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
       if (snapshot.docs.isEmpty) {
         return _fallback.fetchAll();
       }
-      return Future.wait(snapshot.docs.map(_mapRestaurant));
+      final restaurants = await Future.wait(snapshot.docs.map(_mapRestaurant));
+      return restaurants.where((restaurant) => restaurant.isActive).toList();
     } catch (_) {
       return _fallback.fetchAll();
     }
@@ -88,7 +89,8 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
       if (snapshot.docs.isEmpty) {
         return _fallback.restaurantsByCity(city);
       }
-      return Future.wait(snapshot.docs.map(_mapRestaurant));
+      final restaurants = await Future.wait(snapshot.docs.map(_mapRestaurant));
+      return restaurants.where((restaurant) => restaurant.isActive).toList();
     } catch (_) {
       return _fallback.restaurantsByCity(city);
     }
@@ -105,9 +107,10 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
           .get();
       final remoteSubmissions = snapshot.docs
           .map(
-            (doc) => RestaurantSubmission.fromJson(
-              _normalizeFirestoreMap(doc.data()),
-            ),
+            (doc) => RestaurantSubmission.fromJson({
+              ..._normalizeFirestoreMap(doc.data()),
+              'id': doc.id,
+            }),
           )
           .toList();
       if (remoteSubmissions.isEmpty) {
@@ -184,7 +187,12 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
           ),
         );
       data['campaigns'] = items
-          .map((entry) => _normalizeFirestoreMap(entry.data()))
+          .map(
+            (entry) => {
+              ..._normalizeFirestoreMap(entry.data()),
+              'id': entry.id,
+            },
+          )
           .toList();
     } else {
       data.putIfAbsent('campaigns', () => const []);
@@ -252,20 +260,156 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
       return _fallback.addSubmission(submission);
     }
     try {
-      await _firestore.collection('restaurantSubmissions').add({
-        ...submission.toJson(),
+      final docRef = submission.id.isNotEmpty
+          ? _firestore.collection('restaurantSubmissions').doc(submission.id)
+          : _firestore.collection('restaurantSubmissions').doc();
+      final normalized = submission.id.isNotEmpty
+          ? submission
+          : submission.copyWith(id: docRef.id);
+      await docRef.set({
+        ...normalized.toJson(),
         'userId': _auth.currentUser?.uid ?? '',
-        'createdAt': Timestamp.fromDate(submission.createdAt),
+        'createdAt': Timestamp.fromDate(normalized.createdAt),
         'updatedAt': FieldValue.serverTimestamp(),
       });
       await _recordUserActivity(
         type: 'restaurant_submission',
-        detail: 'restaurant:${submission.restaurant} city:${submission.city}',
+        detail: 'restaurant:${normalized.restaurant} city:${normalized.city}',
         summaryUpdates: const <String, dynamic>{},
       );
-      return await _fallback.addSubmission(submission);
+      return await _fallback.addSubmission(normalized);
     } catch (_) {
       return _fallback.addSubmission(submission);
+    }
+  }
+
+  @override
+  Future<void> approveSubmission({
+    required RestaurantSubmission submission,
+    required String reviewedBy,
+  }) async {
+    if (!kUseFirestorePrimary) {
+      return _fallback.approveSubmission(
+        submission: submission,
+        reviewedBy: reviewedBy,
+      );
+    }
+    try {
+      final approved = submission.copyWith(
+        status: 'approved',
+        reviewedAt: DateTime.now(),
+        reviewedBy: reviewedBy,
+      );
+      final submissionRef = _firestore
+          .collection('restaurantSubmissions')
+          .doc(approved.id);
+      final restaurant = approved.toRestaurant();
+      final restaurantRef = _firestore.collection('restaurants').doc(restaurant.id);
+      await _firestore.runTransaction((transaction) async {
+        transaction.set(submissionRef, {
+          ...approved.toJson(),
+          'reviewedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        transaction.set(restaurantRef, {
+          ...restaurant.toJson(),
+          'isActive': true,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      });
+      await _recordUserActivity(
+        type: 'submission_approved',
+        detail: 'restaurant:${restaurant.id}',
+        summaryUpdates: const <String, dynamic>{},
+      );
+      await _fallback.approveSubmission(
+        submission: approved,
+        reviewedBy: reviewedBy,
+      );
+    } catch (_) {
+      return _fallback.approveSubmission(
+        submission: submission,
+        reviewedBy: reviewedBy,
+      );
+    }
+  }
+
+  @override
+  Future<void> rejectSubmission({
+    required RestaurantSubmission submission,
+    required String reviewedBy,
+    String note = '',
+  }) async {
+    if (!kUseFirestorePrimary) {
+      return _fallback.rejectSubmission(
+        submission: submission,
+        reviewedBy: reviewedBy,
+        note: note,
+      );
+    }
+    try {
+      await _firestore.collection('restaurantSubmissions').doc(submission.id).set({
+        ...submission
+            .copyWith(
+              status: 'rejected',
+              reviewedAt: DateTime.now(),
+              reviewedBy: reviewedBy,
+              reviewNote: note,
+            )
+            .toJson(),
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await _recordUserActivity(
+        type: 'submission_rejected',
+        detail: 'submission:${submission.id}',
+        summaryUpdates: const <String, dynamic>{},
+      );
+      await _fallback.rejectSubmission(
+        submission: submission,
+        reviewedBy: reviewedBy,
+        note: note,
+      );
+    } catch (_) {
+      return _fallback.rejectSubmission(
+        submission: submission,
+        reviewedBy: reviewedBy,
+        note: note,
+      );
+    }
+  }
+
+  @override
+  Future<void> setRestaurantActive({
+    required String restaurantId,
+    required bool isActive,
+  }) async {
+    if (!kUseFirestorePrimary) {
+      return _fallback.setRestaurantActive(
+        restaurantId: restaurantId,
+        isActive: isActive,
+      );
+    }
+    try {
+      await _firestore.collection('restaurants').doc(restaurantId).set({
+        'isActive': isActive,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await _recordUserActivity(
+        type: isActive ? 'restaurant_reactivated' : 'restaurant_archived',
+        detail: 'restaurant:$restaurantId',
+        summaryUpdates: const <String, dynamic>{},
+      );
+      await _fallback.setRestaurantActive(
+        restaurantId: restaurantId,
+        isActive: isActive,
+      );
+    } catch (_) {
+      return _fallback.setRestaurantActive(
+        restaurantId: restaurantId,
+        isActive: isActive,
+      );
     }
   }
 
@@ -358,6 +502,23 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
   }
 
   @override
+  Future<String?> updateQrMenuUrl(String restaurantId, String qrMenuUrl) async {
+    if (!kUseFirestorePrimary) {
+      return _fallback.updateQrMenuUrl(restaurantId, qrMenuUrl);
+    }
+    try {
+      await _firestore.collection('restaurants').doc(restaurantId).update({
+        'qrMenuUrl': qrMenuUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      await syncRestaurantSearchMetadata(restaurantId);
+      return 'PDF link updated';
+    } catch (_) {
+      return _fallback.updateQrMenuUrl(restaurantId, qrMenuUrl);
+    }
+  }
+
+  @override
   Future<String?> updateAvailability(
     String restaurantId,
     Map<String, bool> availability,
@@ -429,34 +590,48 @@ class FirestoreRestaurantRepository implements RestaurantGateway {
   }
 
   @override
-  Future<List<ReservationRecord>> fetchReservations() async {
+  Future<List<ReservationRecord>> fetchReservations({
+    int limit = 200,
+    DateTime? startAfterCreatedAt,
+  }) async {
     if (!kUseFirestorePrimary) {
-      return _fallback.fetchReservations();
+      return _fallback.fetchReservations(
+        limit: limit,
+        startAfterCreatedAt: startAfterCreatedAt,
+      );
     }
     try {
-      final snapshot = await _firestore
+      var query = _firestore
           .collectionGroup('reservations')
-          .orderBy('createdAt', descending: true)
-          .limit(200)
-          .get();
+          .orderBy('createdAt', descending: true);
+      if (startAfterCreatedAt != null) {
+        query = query.startAfter([Timestamp.fromDate(startAfterCreatedAt)]);
+      }
+      final snapshot = await query.limit(limit).get();
       final remote = snapshot.docs.map((doc) {
         final data = _normalizeFirestoreMap(doc.data());
         data['id'] = (data['id'] as String?) ?? doc.id;
         return ReservationRecord.fromJson(data);
       }).toList();
       final local = await _reservationStore.load();
+      final localFiltered = startAfterCreatedAt == null
+          ? local
+          : local.where((record) => record.createdAt.isBefore(startAfterCreatedAt)).toList();
       final merged = <String, ReservationRecord>{};
       for (final record in remote) {
         merged[record.id] = record;
       }
-      for (final record in local) {
+      for (final record in localFiltered) {
         merged.putIfAbsent(record.id, () => record);
       }
       final items = merged.values.toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
+      return items.take(limit).toList();
     } catch (_) {
-      return _fallback.fetchReservations();
+      return _fallback.fetchReservations(
+        limit: limit,
+        startAfterCreatedAt: startAfterCreatedAt,
+      );
     }
   }
 

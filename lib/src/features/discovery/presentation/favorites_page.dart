@@ -203,7 +203,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
               if (index == 0) {
                 return savedListsAsync.when(
                   loading: () => const SizedBox.shrink(),
-                  error: (_, __) => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
                   data: (lists) => _SavedListsPanel(
                     lists: lists,
                     restaurants: favorites,
@@ -269,7 +269,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                   ),
                   trailing: savedListsAsync.when(
                     loading: () => const SizedBox.shrink(),
-                    error: (_, __) => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
                     data: (lists) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

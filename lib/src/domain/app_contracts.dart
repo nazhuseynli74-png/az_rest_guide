@@ -27,15 +27,32 @@ abstract class RestaurantGateway {
   Future<List<Restaurant>> restaurantsByCity(String city);
   Future<List<RestaurantSubmission>> fetchAdminSubmissions();
   Future<String?> addSubmission(RestaurantSubmission submission);
+  Future<void> approveSubmission({
+    required RestaurantSubmission submission,
+    required String reviewedBy,
+  });
+  Future<void> rejectSubmission({
+    required RestaurantSubmission submission,
+    required String reviewedBy,
+    String note,
+  });
+  Future<void> setRestaurantActive({
+    required String restaurantId,
+    required bool isActive,
+  });
   Future<String?> updateMenu(String restaurantId, List<MenuItem> menu);
   Future<String?> updateImages(String restaurantId, List<String> images);
+  Future<String?> updateQrMenuUrl(String restaurantId, String qrMenuUrl);
   Future<String?> updatePriceRange(String restaurantId, String priceRange);
   Future<String?> updateAvailability(
     String restaurantId,
     Map<String, bool> availability,
   );
   Future<String?> submitReservation(ReservationRequest request);
-  Future<List<ReservationRecord>> fetchReservations();
+  Future<List<ReservationRecord>> fetchReservations({
+    int limit = 200,
+    DateTime? startAfterCreatedAt,
+  });
   Future<void> updateReservationStatus(String reservationId, String status);
   Future<String?> submitReview({
     required String restaurantId,
@@ -83,7 +100,24 @@ abstract class PaymentGateway {
     required double amount,
   });
 
+  Future<PaymentRecord> payFoodOrder({
+    required String restaurantId,
+    required String restaurantName,
+    required double amount,
+    required int itemCount,
+    required String paymentMethod,
+    required List<Map<String, dynamic>> items,
+  });
+
   Future<List<PaymentRecord>> history();
+  Future<void> updateFoodOrderStatus({
+    required String paymentId,
+    required String status,
+  });
+  Future<void> attachFoodOrderReview({
+    required String paymentId,
+    required Map<String, dynamic> reviewData,
+  });
 }
 
 abstract class ProfileGateway {

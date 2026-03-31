@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -17,14 +19,18 @@ import '../data/payment_service.dart';
 import '../data/profile_analytics.dart';
 import '../data/restaurant_submission_store.dart';
 import '../data/saved_lists_store.dart';
+import '../data/support_ticket_store.dart';
 import '../data/theme_store.dart';
 import '../domain/app_contracts.dart';
 import '../domain/app_use_cases.dart';
 import '../features/auth/data/auth_service.dart';
+import '../features/admin/presentation/owner_dashboard/owner_dashboard_constants.dart';
 import '../models/reservation_record.dart';
 import '../models/payment_record.dart';
 import '../models/menu_item.dart';
+import '../models/analytics_event.dart';
 import '../models/restaurant.dart';
+import '../models/support_ticket.dart';
 import '../notifications/notification_service.dart';
 import '../utils/app_exception.dart';
 
@@ -299,6 +305,8 @@ class BookingDraftController extends StateNotifier<BookingDraftState> {
 
 const Object _unset = Object();
 
+enum AppUserRole { guest, user, owner, admin }
+
 final localeControllerProvider =
     StateNotifierProvider<LocaleController, Locale>((ref) {
       return LocaleController();
@@ -338,6 +346,10 @@ final analyticsStoreProvider = Provider<AnalyticsStore>((ref) {
   return AnalyticsStore.instance;
 });
 
+final analyticsProvider = FutureProvider<List<AnalyticsEvent>>((ref) async {
+  return ref.read(analyticsStoreProvider).load();
+});
+
 final loyaltyStoreProvider = Provider<LoyaltyStore>((ref) {
   return LoyaltyStore.instance;
 });
@@ -348,6 +360,10 @@ final growthStoreProvider = Provider<GrowthStore>((ref) {
 
 final growthProfileProvider = FutureProvider<GrowthProfile>((ref) async {
   return ref.watch(growthStoreProvider).load();
+});
+
+final loyaltyStateProvider = FutureProvider<LoyaltyState>((ref) async {
+  return ref.watch(loyaltyStoreProvider).load();
 });
 
 final savedListsStoreProvider = Provider<SavedListsStore>((ref) {
@@ -409,6 +425,92 @@ final authStateChangesProvider = StreamProvider<User?>((ref) {
   return ref.watch(authServiceProvider).authStateChanges;
 });
 
+final currentUserRoleProvider = FutureProvider<AppUserRole>((ref) async {
+  final user = ref.watch(authServiceProvider).currentUser;
+  if (user == null) return AppUserRole.guest;
+  try {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    final role = (snapshot.data()?['role'] as String? ?? 'user').toLowerCase();
+    switch (role) {
+      case 'admin':
+        return AppUserRole.admin;
+      case 'owner':
+        return AppUserRole.owner;
+      default:
+        return AppUserRole.user;
+    }
+  } catch (_) {
+    return AppUserRole.user;
+  }
+});
+
+final ownedRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) async {
+  final user = ref.watch(authServiceProvider).currentUser;
+  final role = await ref.watch(currentUserRoleProvider.future);
+  if (user == null || role == AppUserRole.guest || role == AppUserRole.user) {
+    return const <Restaurant>[];
+  }
+  final restaurants = await ref.watch(restaurantsProvider.future);
+  if (role == AppUserRole.admin) {
+    return restaurants;
+  }
+  return restaurants.where((restaurant) => restaurant.ownerId == user.uid).toList();
+});
+
+final supportInboxProvider = FutureProvider<List<SupportTicket>>((ref) async {
+  final user = ref.watch(authServiceProvider).currentUser;
+  final role = await ref.watch(currentUserRoleProvider.future);
+  if (user == null || role == AppUserRole.guest || role == AppUserRole.user) {
+    return const <SupportTicket>[];
+  }
+  try {
+    final snapshot = await FirebaseFirestore.instance
+        .collectionGroup('supportTickets')
+        .orderBy('lastUpdatedAt', descending: true)
+        .limit(200)
+        .get();
+    final tickets = snapshot.docs.map((doc) {
+      final data = Map<String, dynamic>.from(doc.data());
+      final normalized = <String, dynamic>{};
+      for (final entry in data.entries) {
+        normalized[entry.key] = _normalizeFirestoreValue(entry.value);
+      }
+      normalized['id'] = normalized['id'] ?? doc.id;
+      return SupportTicket.fromJson(normalized);
+    }).toList();
+    if (role == AppUserRole.admin) {
+      return tickets;
+    }
+    final owned = await ref.watch(ownedRestaurantsProvider.future);
+    final ownedIds = owned.map((restaurant) => restaurant.id).toSet();
+    return tickets
+        .where((ticket) => ownedIds.contains(ticket.restaurantId))
+        .toList();
+  } catch (_) {
+    return const <SupportTicket>[];
+  }
+});
+
+dynamic _normalizeFirestoreValue(dynamic value) {
+  if (value is Timestamp) {
+    return value.toDate().toIso8601String();
+  }
+  if (value is Map<String, dynamic>) {
+    final normalized = <String, dynamic>{};
+    for (final entry in value.entries) {
+      normalized[entry.key] = _normalizeFirestoreValue(entry.value);
+    }
+    return normalized;
+  }
+  if (value is List) {
+    return value.map(_normalizeFirestoreValue).toList();
+  }
+  return value;
+}
+
 final restaurantsProvider = FutureProvider<List<Restaurant>>((ref) async {
   return ref.watch(getRestaurantsUseCaseProvider).call();
 });
@@ -458,6 +560,10 @@ final paymentHistoryProvider = FutureProvider<List<PaymentRecord>>((ref) async {
   return ref.watch(paymentServiceProvider).history();
 });
 
+final supportTicketsProvider = FutureProvider<List<SupportTicket>>((ref) async {
+  return SupportTicketStore.instance.load();
+});
+
 final reservationHistoryProvider = FutureProvider<List<ReservationRecord>>((
   ref,
 ) async {
@@ -498,8 +604,24 @@ class OwnerDashboardActions extends Notifier<void> {
   @override
   void build() {}
 
+  Future<void> _ensureOwnerAccess(String restaurantId) async {
+    final user = ref.read(authServiceProvider).currentUser;
+    final role = await ref.read(currentUserRoleProvider.future);
+    if (role == AppUserRole.admin) return;
+    if (role != AppUserRole.owner || user == null) {
+      throw const AppException('Bu emeliyyat yalniz sahibkar ucundur.');
+    }
+    final restaurants = await ref.read(ownedRestaurantsProvider.future);
+    final hasAccess = restaurants.any((restaurant) => restaurant.id == restaurantId);
+    if (!hasAccess) {
+      throw const AppException('Bu restoran size aid deyil.');
+    }
+  }
+
   Future<String?> submitOwnerRestaurant(RestaurantSubmission submission) async {
-    ref.read(ownerActionStatusProvider.notifier).start('submitOwner');
+    ref
+        .read(ownerActionStatusProvider.notifier)
+        .start(OwnerDashboardActionKeys.submitOwner);
     try {
       final message = await ref
           .read(restaurantRepositoryProvider)
@@ -511,7 +633,9 @@ class OwnerDashboardActions extends Notifier<void> {
       ref.invalidate(ownerDashboardDataProvider);
       return message;
     } finally {
-      ref.read(ownerActionStatusProvider.notifier).stop('submitOwner');
+      ref
+          .read(ownerActionStatusProvider.notifier)
+          .stop(OwnerDashboardActionKeys.submitOwner);
     }
   }
 
@@ -519,8 +643,11 @@ class OwnerDashboardActions extends Notifier<void> {
     required String restaurantId,
     required List<MenuItem> menu,
   }) async {
-    ref.read(ownerActionStatusProvider.notifier).start('updateMenu');
+    ref
+        .read(ownerActionStatusProvider.notifier)
+        .start(OwnerDashboardActionKeys.updateMenu);
     try {
+      await _ensureOwnerAccess(restaurantId);
       final message = await ref.read(restaurantRepositoryProvider).updateMenu(
         restaurantId,
         menu,
@@ -528,7 +655,9 @@ class OwnerDashboardActions extends Notifier<void> {
       ref.invalidate(ownerDashboardDataProvider);
       return message;
     } finally {
-      ref.read(ownerActionStatusProvider.notifier).stop('updateMenu');
+      ref
+          .read(ownerActionStatusProvider.notifier)
+          .stop(OwnerDashboardActionKeys.updateMenu);
     }
   }
 
@@ -536,8 +665,11 @@ class OwnerDashboardActions extends Notifier<void> {
     required String restaurantId,
     required List<String> images,
   }) async {
-    ref.read(ownerActionStatusProvider.notifier).start('updateImages');
+    ref
+        .read(ownerActionStatusProvider.notifier)
+        .start(OwnerDashboardActionKeys.updateImages);
     try {
+      await _ensureOwnerAccess(restaurantId);
       final message = await ref.read(restaurantRepositoryProvider).updateImages(
         restaurantId,
         images,
@@ -545,7 +677,26 @@ class OwnerDashboardActions extends Notifier<void> {
       ref.invalidate(ownerDashboardDataProvider);
       return message;
     } finally {
-      ref.read(ownerActionStatusProvider.notifier).stop('updateImages');
+      ref
+          .read(ownerActionStatusProvider.notifier)
+          .stop(OwnerDashboardActionKeys.updateImages);
+    }
+  }
+
+  Future<String?> updateQrMenuUrl({
+    required String restaurantId,
+    required String qrMenuUrl,
+  }) async {
+    ref.read(ownerActionStatusProvider.notifier).start('updateQrMenuUrl');
+    try {
+      await _ensureOwnerAccess(restaurantId);
+      final message = await ref
+          .read(restaurantRepositoryProvider)
+          .updateQrMenuUrl(restaurantId, qrMenuUrl);
+      ref.invalidate(ownerDashboardDataProvider);
+      return message;
+    } finally {
+      ref.read(ownerActionStatusProvider.notifier).stop('updateQrMenuUrl');
     }
   }
 
@@ -553,8 +704,11 @@ class OwnerDashboardActions extends Notifier<void> {
     required String restaurantId,
     required String priceRange,
   }) async {
-    ref.read(ownerActionStatusProvider.notifier).start('updatePrice');
+    ref
+        .read(ownerActionStatusProvider.notifier)
+        .start(OwnerDashboardActionKeys.updatePrice);
     try {
+      await _ensureOwnerAccess(restaurantId);
       final message = await ref
           .read(restaurantRepositoryProvider)
           .updatePriceRange(
@@ -564,7 +718,9 @@ class OwnerDashboardActions extends Notifier<void> {
       ref.invalidate(ownerDashboardDataProvider);
       return message;
     } finally {
-      ref.read(ownerActionStatusProvider.notifier).stop('updatePrice');
+      ref
+          .read(ownerActionStatusProvider.notifier)
+          .stop(OwnerDashboardActionKeys.updatePrice);
     }
   }
 
@@ -572,8 +728,11 @@ class OwnerDashboardActions extends Notifier<void> {
     required String restaurantId,
     required Map<String, bool> availability,
   }) async {
-    ref.read(ownerActionStatusProvider.notifier).start('updateAvailability');
+    ref
+        .read(ownerActionStatusProvider.notifier)
+        .start(OwnerDashboardActionKeys.updateAvailability);
     try {
+      await _ensureOwnerAccess(restaurantId);
       final message = await ref
           .read(restaurantRepositoryProvider)
           .updateAvailability(
@@ -583,7 +742,9 @@ class OwnerDashboardActions extends Notifier<void> {
       ref.invalidate(ownerDashboardDataProvider);
       return message;
     } finally {
-      ref.read(ownerActionStatusProvider.notifier).stop('updateAvailability');
+      ref
+          .read(ownerActionStatusProvider.notifier)
+          .stop(OwnerDashboardActionKeys.updateAvailability);
     }
   }
 
@@ -594,8 +755,11 @@ class OwnerDashboardActions extends Notifier<void> {
     required String comment,
     required String ownerReply,
   }) async {
-    ref.read(ownerActionStatusProvider.notifier).start('reviewReply');
+    ref
+        .read(ownerActionStatusProvider.notifier)
+        .start(OwnerDashboardActionKeys.reviewReply);
     try {
+      await _ensureOwnerAccess(restaurantId);
       await ref.read(restaurantRepositoryProvider).updateReviewReply(
         restaurantId: restaurantId,
         reviewCreatedAt: reviewCreatedAt,
@@ -606,7 +770,9 @@ class OwnerDashboardActions extends Notifier<void> {
       ref.invalidate(ownerDashboardDataProvider);
       ref.invalidate(restaurantsProvider);
     } finally {
-      ref.read(ownerActionStatusProvider.notifier).stop('reviewReply');
+      ref
+          .read(ownerActionStatusProvider.notifier)
+          .stop(OwnerDashboardActionKeys.reviewReply);
     }
   }
 
@@ -811,8 +977,30 @@ final ownerDashboardActionsProvider =
     NotifierProvider<OwnerDashboardActions, void>(OwnerDashboardActions.new);
 
 class AdminPanelActions extends Notifier<void> {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
   @override
   void build() {}
+
+  Future<void> _writeAuditLog({
+    required String action,
+    required String targetId,
+    required Map<String, dynamic> metadata,
+  }) async {
+    final user = ref.read(authServiceProvider).currentUser;
+    if (user == null) return;
+    try {
+      await _firestore.collection('adminAuditLogs').add({
+        'action': action,
+        'targetId': targetId,
+        'adminUserId': user.uid,
+        'metadata': metadata,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Audit logging should not block admin actions.
+    }
+  }
 
   Future<String?> submitRestaurantSubmission(
     RestaurantSubmission submission,
@@ -826,6 +1014,88 @@ class AdminPanelActions extends Notifier<void> {
     );
     ref.invalidate(adminSubmissionsProvider);
     return message;
+  }
+
+  Future<void> approveSubmission(RestaurantSubmission submission) async {
+    ref.read(adminActionStatusProvider.notifier).start('submissionApprove');
+    try {
+      final user = ref.read(authServiceProvider).currentUser;
+      await ref.read(restaurantRepositoryProvider).approveSubmission(
+            submission: submission,
+            reviewedBy: user?.uid ?? 'admin',
+          );
+      await _writeAuditLog(
+        action: 'submission_approved',
+        targetId: submission.id,
+        metadata: {
+          'restaurant': submission.restaurant,
+          'city': submission.city,
+        },
+      );
+      await ref.read(notificationServiceProvider).showSubmissionDecisionNotification(
+            restaurantName: submission.restaurant,
+            approved: true,
+          );
+      ref.invalidate(adminSubmissionsProvider);
+      ref.invalidate(adminRestaurantsProvider);
+    } finally {
+      ref.read(adminActionStatusProvider.notifier).stop('submissionApprove');
+    }
+  }
+
+  Future<void> rejectSubmission(
+    RestaurantSubmission submission, {
+    String note = '',
+  }) async {
+    ref.read(adminActionStatusProvider.notifier).start('submissionReject');
+    try {
+      final user = ref.read(authServiceProvider).currentUser;
+      await ref.read(restaurantRepositoryProvider).rejectSubmission(
+            submission: submission,
+            reviewedBy: user?.uid ?? 'admin',
+            note: note,
+          );
+      await _writeAuditLog(
+        action: 'submission_rejected',
+        targetId: submission.id,
+        metadata: {
+          'restaurant': submission.restaurant,
+          'city': submission.city,
+          'note': note,
+        },
+      );
+      await ref.read(notificationServiceProvider).showSubmissionDecisionNotification(
+            restaurantName: submission.restaurant,
+            approved: false,
+          );
+      ref.invalidate(adminSubmissionsProvider);
+    } finally {
+      ref.read(adminActionStatusProvider.notifier).stop('submissionReject');
+    }
+  }
+
+  Future<void> setRestaurantActive({
+    required Restaurant restaurant,
+    required bool isActive,
+  }) async {
+    ref.read(adminActionStatusProvider.notifier).start('restaurantStatus');
+    try {
+      await ref.read(restaurantRepositoryProvider).setRestaurantActive(
+            restaurantId: restaurant.id,
+            isActive: isActive,
+          );
+      await _writeAuditLog(
+        action: isActive ? 'restaurant_reactivated' : 'restaurant_archived',
+        targetId: restaurant.id,
+        metadata: {
+          'restaurant': restaurant.name,
+          'city': restaurant.city,
+        },
+      );
+      ref.invalidate(adminRestaurantsProvider);
+    } finally {
+      ref.read(adminActionStatusProvider.notifier).stop('restaurantStatus');
+    }
   }
 
   Future<void> updateSponsorship({
@@ -850,6 +1120,15 @@ class AdminPanelActions extends Notifier<void> {
         tier: tier,
         label: label,
       );
+      await _writeAuditLog(
+        action: 'sponsorship_updated',
+        targetId: restaurant.id,
+        metadata: {
+          'isSponsored': isSponsored,
+          'tier': tier,
+          'label': label,
+        },
+      );
       ref.invalidate(adminRestaurantsProvider);
     } finally {
       ref.read(adminActionStatusProvider.notifier).stop('sponsorship');
@@ -865,6 +1144,11 @@ class AdminPanelActions extends Notifier<void> {
       final message = await ref.read(restaurantRepositoryProvider).updateMenu(
         restaurantId,
         menu,
+      );
+      await _writeAuditLog(
+        action: 'menu_updated',
+        targetId: restaurantId,
+        metadata: {'itemCount': menu.length},
       );
       ref.invalidate(adminRestaurantsProvider);
       return message;
@@ -882,6 +1166,11 @@ class AdminPanelActions extends Notifier<void> {
       final message = await ref.read(restaurantRepositoryProvider).updateImages(
         restaurantId,
         images,
+      );
+      await _writeAuditLog(
+        action: 'images_updated',
+        targetId: restaurantId,
+        metadata: {'imageCount': images.length},
       );
       ref.invalidate(adminRestaurantsProvider);
       return message;
@@ -902,6 +1191,11 @@ class AdminPanelActions extends Notifier<void> {
         restaurantId,
         priceRange,
       );
+      await _writeAuditLog(
+        action: 'price_updated',
+        targetId: restaurantId,
+        metadata: {'priceRange': priceRange},
+      );
       ref.invalidate(adminRestaurantsProvider);
       return message;
     } finally {
@@ -920,6 +1214,11 @@ class AdminPanelActions extends Notifier<void> {
           .updateAvailability(
         restaurantId,
         availability,
+      );
+      await _writeAuditLog(
+        action: 'availability_updated',
+        targetId: restaurantId,
+        metadata: {'slotCount': availability.length},
       );
       ref.invalidate(adminRestaurantsProvider);
       return message;
@@ -953,6 +1252,8 @@ class OwnerDashboardData {
     required this.recentReservations,
     required this.metrics,
     required this.fcmToken,
+    required this.hasMoreReservations,
+    this.nextReservationCursor,
   });
 
   final List<Restaurant> restaurants;
@@ -960,21 +1261,69 @@ class OwnerDashboardData {
   final List<ReservationRecord> recentReservations;
   final ProfileMetrics metrics;
   final String? fcmToken;
+  final bool hasMoreReservations;
+  final DateTime? nextReservationCursor;
 }
 
-final ownerDashboardDataProvider = FutureProvider<OwnerDashboardData>((ref) async {
-  final repository = ref.watch(restaurantRepositoryProvider);
-  List<Restaurant> restaurants;
-  List<RestaurantSubmission> submissions;
-  List<ReservationRecord> reservations;
-  ProfileMetrics metrics;
+class _OwnerDashboardScope {
+  const _OwnerDashboardScope({
+    required this.role,
+    required this.authUser,
+    required this.restaurants,
+  });
 
+  final AppUserRole role;
+  final User? authUser;
+  final List<Restaurant> restaurants;
+
+  Set<String> get restaurantIds => restaurants.map((restaurant) => restaurant.id).toSet();
+
+  Set<String> get restaurantKeys => restaurants
+      .map((restaurant) => '${restaurant.name.toLowerCase()}|${restaurant.city.toLowerCase()}')
+      .toSet();
+}
+
+class _OwnerReservationBatch {
+  const _OwnerReservationBatch({
+    required this.items,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  final List<ReservationRecord> items;
+  final bool hasMore;
+  final DateTime? nextCursor;
+}
+
+Future<_OwnerDashboardScope> _loadOwnerDashboardScope(Ref ref) async {
+  final repository = ref.watch(restaurantRepositoryProvider);
+  final authUser = ref.watch(authServiceProvider).currentUser;
+  final role = await ref.watch(currentUserRoleProvider.future);
+  List<Restaurant> restaurants;
   try {
-    restaurants = await repository.fetchAll().timeout(const Duration(seconds: 4));
+    if (role == AppUserRole.admin) {
+      restaurants = await repository.fetchAll().timeout(const Duration(seconds: 4));
+    } else if (role == AppUserRole.owner && authUser != null) {
+      restaurants = await ref
+          .watch(ownedRestaurantsProvider.future)
+          .timeout(const Duration(seconds: 4));
+    } else {
+      restaurants = const <Restaurant>[];
+    }
   } catch (_) {
     restaurants = const <Restaurant>[];
   }
+  return _OwnerDashboardScope(
+    role: role,
+    authUser: authUser,
+    restaurants: restaurants,
+  );
+}
 
+Future<List<RestaurantSubmission>> _loadOwnerDashboardSubmissions(
+  _OwnerDashboardScope scope,
+) async {
+  List<RestaurantSubmission> submissions;
   try {
     submissions = await RestaurantSubmissionStore.instance
         .load()
@@ -983,20 +1332,70 @@ final ownerDashboardDataProvider = FutureProvider<OwnerDashboardData>((ref) asyn
     submissions = const <RestaurantSubmission>[];
   }
 
-  try {
-    reservations = await repository.fetchReservations().timeout(
-      const Duration(seconds: 2),
-    );
-  } catch (_) {
-    reservations = const <ReservationRecord>[];
+  if (scope.role == AppUserRole.owner) {
+    submissions = submissions.where((submission) {
+      final key = '${submission.restaurant.toLowerCase()}|${submission.city.toLowerCase()}';
+      return scope.restaurantKeys.contains(key);
+    }).toList();
   }
+  return submissions.take(5).toList();
+}
 
+Future<_OwnerReservationBatch> _loadOwnerDashboardReservations(
+  Ref ref,
+  _OwnerDashboardScope scope, {
+  required int reservationLimit,
+}) async {
+  final repository = ref.watch(restaurantRepositoryProvider);
   try {
-    metrics = await ProfileAnalytics.instance.loadMetrics().timeout(
+    if (scope.role == AppUserRole.owner) {
+      final collected = <ReservationRecord>[];
+      DateTime? cursor;
+      var keepLoading = true;
+      while (collected.length < reservationLimit + 1 && keepLoading) {
+        final page = await repository.fetchReservations(
+          limit: reservationLimit + 1,
+          startAfterCreatedAt: cursor,
+        );
+        if (page.isEmpty) {
+          keepLoading = false;
+          break;
+        }
+        cursor = page.last.createdAt;
+        collected.addAll(
+          page.where((reservation) => scope.restaurantIds.contains(reservation.restaurantId)),
+        );
+        keepLoading = page.length > reservationLimit;
+      }
+      final hasMore = collected.length > reservationLimit || keepLoading;
+      return _OwnerReservationBatch(
+        items: collected.take(reservationLimit).toList(),
+        hasMore: hasMore,
+        nextCursor: hasMore ? cursor : null,
+      );
+    }
+
+    final reservations = await repository
+        .fetchReservations(limit: reservationLimit + 1)
+        .timeout(const Duration(seconds: 2));
+    final hasMore = reservations.length > reservationLimit;
+    return _OwnerReservationBatch(
+      items: reservations.take(reservationLimit).toList(),
+      hasMore: hasMore,
+      nextCursor: hasMore && reservations.isNotEmpty ? reservations.last.createdAt : null,
+    );
+  } catch (_) {
+    return const _OwnerReservationBatch(items: [], hasMore: false);
+  }
+}
+
+Future<ProfileMetrics> _loadOwnerDashboardMetrics() async {
+  try {
+    return await ProfileAnalytics.instance.loadMetrics().timeout(
       const Duration(seconds: 2),
     );
   } catch (_) {
-    metrics = const ProfileMetrics(
+    return const ProfileMetrics(
       favoriteCount: 0,
       reservationCount: 0,
       reviewCount: 0,
@@ -1006,21 +1405,100 @@ final ownerDashboardDataProvider = FutureProvider<OwnerDashboardData>((ref) asyn
       recentFavorites: [],
     );
   }
+}
 
-  String? token;
+Future<String?> _loadOwnerDashboardToken(Ref ref) async {
   try {
-    token = await ref
+    return await ref
         .watch(notificationServiceProvider)
         .getToken()
         .timeout(const Duration(seconds: 3));
   } catch (_) {
-    token = null;
+    return null;
   }
+}
+
+Future<OwnerDashboardData> _loadOwnerDashboardData(
+  Ref ref, {
+  int reservationLimit = 24,
+}) async {
+  final scope = await _loadOwnerDashboardScope(ref);
+  final restaurants = scope.restaurants;
+  final submissions = await _loadOwnerDashboardSubmissions(scope);
+  final reservationBatch = await _loadOwnerDashboardReservations(
+    ref,
+    scope,
+    reservationLimit: reservationLimit,
+  );
+  final metrics = await _loadOwnerDashboardMetrics();
+  final token = await _loadOwnerDashboardToken(ref);
   return OwnerDashboardData(
     restaurants: restaurants,
-    recentSubmissions: submissions.take(5).toList(),
-    recentReservations: reservations.take(5).toList(),
+    recentSubmissions: submissions,
+    recentReservations: reservationBatch.items,
     metrics: metrics,
     fcmToken: token,
+    hasMoreReservations: reservationBatch.hasMore,
+    nextReservationCursor: reservationBatch.nextCursor,
   );
+}
+
+final ownerDashboardDataProvider = FutureProvider<OwnerDashboardData>((ref) async {
+  return _loadOwnerDashboardData(ref);
+});
+
+final ownerDashboardLiveDataProvider =
+    StreamProvider<OwnerDashboardData>((ref) async* {
+  final authUser = ref.watch(authServiceProvider).currentUser;
+  final role = await ref.watch(currentUserRoleProvider.future);
+
+  Query<Map<String, dynamic>> restaurantsQuery =
+      FirebaseFirestore.instance.collection('restaurants');
+  if (role == AppUserRole.owner && authUser != null) {
+    restaurantsQuery = restaurantsQuery.where('ownerId', isEqualTo: authUser.uid);
+  }
+
+  final controller = StreamController<OwnerDashboardData>();
+  Future<void> emit() async {
+    try {
+      final data = await _loadOwnerDashboardData(ref);
+      if (!controller.isClosed) {
+        controller.add(data);
+      }
+    } catch (error, stackTrace) {
+      if (!controller.isClosed) {
+        controller.addError(error, stackTrace);
+      }
+    }
+  }
+
+  final subs = <StreamSubscription<dynamic>>[
+    restaurantsQuery.snapshots().listen((_) => emit()),
+    FirebaseFirestore.instance
+        .collection('restaurantSubmissions')
+        .snapshots()
+        .listen((_) => emit()),
+    FirebaseFirestore.instance
+        .collectionGroup('reservations')
+        .snapshots()
+        .listen((_) => emit()),
+    FirebaseFirestore.instance
+        .collectionGroup('reviews')
+        .snapshots()
+        .listen((_) => emit()),
+    FirebaseFirestore.instance
+        .collectionGroup('supportTickets')
+        .snapshots()
+        .listen((_) => emit()),
+  ];
+
+  ref.onDispose(() async {
+    for (final sub in subs) {
+      await sub.cancel();
+    }
+    await controller.close();
+  });
+
+  await emit();
+  yield* controller.stream;
 });
