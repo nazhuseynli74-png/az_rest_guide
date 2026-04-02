@@ -428,6 +428,13 @@ final authStateChangesProvider = StreamProvider<User?>((ref) {
 final currentUserRoleProvider = FutureProvider<AppUserRole>((ref) async {
   final user = ref.watch(authServiceProvider).currentUser;
   if (user == null) return AppUserRole.guest;
+  final normalizedEmail = (user.email ?? '').trim().toLowerCase();
+  if (normalizedEmail == 'admin@azrestguide.com') {
+    return AppUserRole.admin;
+  }
+  if (normalizedEmail == 'owner@azrestguide.com') {
+    return AppUserRole.owner;
+  }
   try {
     final snapshot = await FirebaseFirestore.instance
         .collection('users')
@@ -439,12 +446,31 @@ final currentUserRoleProvider = FutureProvider<AppUserRole>((ref) async {
         return AppUserRole.admin;
       case 'owner':
         return AppUserRole.owner;
-      default:
-        return AppUserRole.user;
     }
-  } catch (_) {
-    return AppUserRole.user;
-  }
+  } catch (_) {}
+
+  try {
+    final restaurants = await ref.watch(restaurantsProvider.future);
+    final ownsRestaurant = restaurants.any(
+      (restaurant) =>
+          restaurant.ownerId.isNotEmpty && restaurant.ownerId == user.uid,
+    );
+    if (ownsRestaurant) {
+      return AppUserRole.owner;
+    }
+  } catch (_) {}
+
+  try {
+    final submissions = await RestaurantSubmissionStore.instance.load();
+    if (normalizedEmail.isNotEmpty &&
+        submissions.any(
+          (submission) => submission.email.trim().toLowerCase() == normalizedEmail,
+        )) {
+      return AppUserRole.owner;
+    }
+  } catch (_) {}
+
+  return AppUserRole.user;
 });
 
 final ownedRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) async {
@@ -1337,6 +1363,15 @@ Future<List<RestaurantSubmission>> _loadOwnerDashboardSubmissions(
       final key = '${submission.restaurant.toLowerCase()}|${submission.city.toLowerCase()}';
       return scope.restaurantKeys.contains(key);
     }).toList();
+  } else if (scope.role != AppUserRole.admin) {
+    final normalizedEmail = (scope.authUser?.email ?? '').trim().toLowerCase();
+    if (normalizedEmail.isEmpty) {
+      submissions = const <RestaurantSubmission>[];
+    } else {
+      submissions = submissions.where((submission) {
+        return submission.email.trim().toLowerCase() == normalizedEmail;
+      }).toList();
+    }
   }
   return submissions.take(5).toList();
 }

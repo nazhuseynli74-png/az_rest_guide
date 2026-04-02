@@ -438,11 +438,10 @@ class _CityListPageState extends ConsumerState<CityListPage> {
     BuildContext context,
     List<RecommendedRestaurant> recommendations,
   ) {
-    final loc = AppLocalizations.of(context)!;
     return HomeRecommendationCarouselSection(
-      title: loc.translate('aiRecommendationTitle'),
-      subtitle: loc.translate('aiRecommendationSubtitle'),
-      eyebrow: 'Curated',
+      title: 'Recommended for you',
+      subtitle: 'AI-picked restaurants based on your vibe and activity',
+      eyebrow: '🔥',
       recommendations: recommendations,
       onTapRestaurant: _openRestaurantDetail,
       bottomSpacing: AppSpacing.large,
@@ -2189,7 +2188,7 @@ class _CampaignHighlightsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final sectionHeight = (176.0 * textScale).clamp(176.0, 228.0);
+    final sectionHeight = (236.0 * textScale).clamp(236.0, 280.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2212,92 +2211,98 @@ class _CampaignHighlightsSection extends StatelessWidget {
             itemBuilder: (context, index) {
               final item = items[index];
               return SizedBox(
-                width: 280,
+                width: 320,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(26),
                   onTap: () => onTapRestaurant(item.restaurant),
                   child: Ink(
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF271811), Color(0xFF171311)],
-                      ),
+                      color: const Color(0xFF1A1A1A),
                       borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: const Color(0xFF7A4B29)),
+                      border: Border.all(color: const Color(0xFF2A2A2A)),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE0B84F),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    item.discountPercent == null
-                                        ? (item.isHappyHour ? 'Happy hour' : 'Kampaniya')
-                                        : '${item.discountPercent!.toStringAsFixed(0)}% endirim',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF151515),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFB800),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              item.discountPercent == null
+                                  ? (item.isHappyHour ? 'Happy Hour' : 'Special Offer')
+                                  : '${item.discountPercent!.toStringAsFixed(0)}% OFF',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF111111),
+                                fontWeight: FontWeight.w800,
                               ),
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.local_offer_outlined,
-                                color: Color(0xFFE0B84F),
-                              ),
-                            ],
+                            ),
                           ),
                           const SizedBox(height: 14),
                           Text(
                             item.title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: const Color(0xFFF7EBCB),
+                                  color: Colors.white,
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            item.description,
-                            maxLines: textScale > 1.1 ? 1 : 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: const Color(0xFFD1C19B),
-                                ),
-                          ),
-                          const Spacer(),
-                          Text(
                             item.restaurant.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: const Color(0xFFB8B8B8),
+                                ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            item.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: Color(0xFFE0B84F),
-                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFEAEAEA),
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${item.restaurant.city} • ${item.restaurant.category}',
+                            item.isHappyHour
+                                ? '18:00 – 21:00'
+                                : '${item.restaurant.city} • ${item.restaurant.category}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFFF7EBCB)),
+                            style: const TextStyle(color: Color(0xFF9E9E9E)),
+                          ),
+                          const Spacer(),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: () => onTapRestaurant(item.restaurant),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFFFB800),
+                                foregroundColor: const Color(0xFF111111),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: const Text(
+                                'Claim',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ),
                           ),
                         ],
                       ),

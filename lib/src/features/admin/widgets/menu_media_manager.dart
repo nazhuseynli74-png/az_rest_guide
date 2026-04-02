@@ -17,6 +17,13 @@ class MenuMediaManager extends StatelessWidget {
     required this.menuEmptyLabel,
     required this.currentImagesTitle,
     required this.imagesEmptyLabel,
+    required this.dashboardTitle,
+    required this.liveMenuCountLabel,
+    required this.liveImageCountLabel,
+    required this.draftCountLabel,
+    required this.averagePriceLabel,
+    required this.latestMealLabel,
+    required this.latestMealEmptyLabel,
     required this.newMealTitle,
     required this.mealNameLabel,
     required this.mealPriceLabel,
@@ -63,6 +70,13 @@ class MenuMediaManager extends StatelessWidget {
   final String menuEmptyLabel;
   final String currentImagesTitle;
   final String imagesEmptyLabel;
+  final String dashboardTitle;
+  final String liveMenuCountLabel;
+  final String liveImageCountLabel;
+  final String draftCountLabel;
+  final String averagePriceLabel;
+  final String latestMealLabel;
+  final String latestMealEmptyLabel;
   final String newMealTitle;
   final String mealNameLabel;
   final String mealPriceLabel;
@@ -98,6 +112,28 @@ class MenuMediaManager extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final allMenuItems = [
+      ...?restaurant?.menu,
+      ...draftMenu,
+    ];
+    final latestMeal = draftMenu.isNotEmpty
+        ? draftMenu.last
+        : (restaurant != null && restaurant!.menu.isNotEmpty
+            ? restaurant!.menu.last
+            : null);
+    final averagePrice = allMenuItems.isEmpty
+        ? null
+        : allMenuItems
+                .map((item) => item.price)
+                .reduce((value, element) => value + element) /
+            allMenuItems.length;
+    final menuHealth = _MenuHealthState.fromCount(restaurant!.menu.length);
+    final imageHealth = _MenuHealthState.fromImageCount(restaurant!.images.length);
+    final recommendation = _buildRecommendation(
+      menuCount: restaurant!.menu.length,
+      imageCount: restaurant!.images.length,
+      draftCount: draftMenu.length + draftImages.length,
+    );
     return panelBuilder(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -116,6 +152,100 @@ class MenuMediaManager extends StatelessWidget {
             if (restaurant == null)
               Text(emptySelectionHint)
             else ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.03),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppDesignSystem.borderSoft),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dashboardTitle,
+                      style: textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.small),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _MenuHealthBadge(
+                          label: menuHealth.label,
+                          color: menuHealth.color,
+                        ),
+                        _MenuHealthBadge(
+                          label: imageHealth.label,
+                          color: imageHealth.color,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      recommendation,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppDesignSystem.textMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.small),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _MenuDashboardStat(
+                            label: liveMenuCountLabel,
+                            value: '${restaurant!.menu.length}',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MenuDashboardStat(
+                            label: liveImageCountLabel,
+                            value: '${restaurant!.images.length}',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MenuDashboardStat(
+                            label: draftCountLabel,
+                            value: '${draftMenu.length + draftImages.length}',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _MenuDashboardStat(
+                            label: averagePriceLabel,
+                            value: averagePrice == null
+                                ? '0 AZN'
+                                : '${averagePrice.toStringAsFixed(1)} AZN',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: _MenuDashboardHighlight(
+                            label: latestMealLabel,
+                            value: latestMeal?.name ?? latestMealEmptyLabel,
+                            subtitle: latestMeal == null
+                                ? null
+                                : '${latestMeal.price.toStringAsFixed(1)} AZN',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.medium),
               Text(
                 currentMenuTitle,
                 style: textTheme.titleMedium?.copyWith(color: Colors.white),
@@ -123,10 +253,23 @@ class MenuMediaManager extends StatelessWidget {
               const SizedBox(height: AppSpacing.small),
               restaurant!.menu.isEmpty
                   ? Text(menuEmptyLabel)
-                  : Column(
-                      children: restaurant!.menu
-                          .map((item) => menuLineBuilder(context, item))
-                          .toList(),
+                  : Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.02),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppDesignSystem.borderSoft),
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: restaurant!.menu.length,
+                        itemBuilder: (context, index) =>
+                            menuLineBuilder(context, restaurant!.menu[index]),
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.small),
+                      ),
                     ),
               const SizedBox(height: AppSpacing.medium),
             ],
@@ -311,6 +454,208 @@ class MenuMediaManager extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  String _buildRecommendation({
+    required int menuCount,
+    required int imageCount,
+    required int draftCount,
+  }) {
+    if (menuCount < 4) {
+      return 'Menyu hissəsini gücləndirmək üçün ən azı 3 yeni yemək əlavə et.';
+    }
+    if (imageCount < 2) {
+      return 'Vizual görünüşü yaxşılaşdırmaq üçün ən azı 2 yeni şəkil əlavə et.';
+    }
+    if (draftCount > 0) {
+      return 'Hazır draft dəyişikliklərin var, onları yadda saxlayıb menyunu yenilə.';
+    }
+    return 'Menyu bölməsi sağlam görünür, indi kampaniya və qiymət hissəsini optimallaşdırmaq olar.';
+  }
+}
+
+class _MenuDashboardStat extends StatelessWidget {
+  const _MenuDashboardStat({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: textTheme.titleLarge?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppDesignSystem.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuDashboardHighlight extends StatelessWidget {
+  const _MenuDashboardHighlight({
+    required this.label,
+    required this.value,
+    this.subtitle,
+  });
+
+  final String label;
+  final String value;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppDesignSystem.primary.withValues(alpha: 0.16),
+            Colors.white.withValues(alpha: 0.03),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppDesignSystem.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppDesignSystem.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuHealthBadge extends StatelessWidget {
+  const _MenuHealthBadge({
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuHealthState {
+  const _MenuHealthState({
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  factory _MenuHealthState.fromCount(int count) {
+    if (count >= 8) {
+      return const _MenuHealthState(
+        label: 'Menyu güclüdür',
+        color: Colors.greenAccent,
+      );
+    }
+    if (count >= 4) {
+      return const _MenuHealthState(
+        label: 'Menyu orta səviyyədədir',
+        color: Colors.amber,
+      );
+    }
+    return const _MenuHealthState(
+      label: 'Menyu zəifdir',
+      color: Colors.orangeAccent,
+    );
+  }
+
+  factory _MenuHealthState.fromImageCount(int count) {
+    if (count >= 5) {
+      return const _MenuHealthState(
+        label: 'Şəkillər güclüdür',
+        color: Colors.greenAccent,
+      );
+    }
+    if (count >= 2) {
+      return const _MenuHealthState(
+        label: 'Şəkillər artırıla bilər',
+        color: Colors.amber,
+      );
+    }
+    return const _MenuHealthState(
+      label: 'Şəkil azdır',
+      color: Colors.orangeAccent,
     );
   }
 }

@@ -128,12 +128,14 @@ class MetricTile extends StatelessWidget {
     required this.value,
     required this.icon,
     this.delta,
+    this.deltaTone = StatusBadgeTone.accent,
   });
 
   final String label;
   final String value;
   final IconData icon;
   final String? delta;
+  final StatusBadgeTone deltaTone;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +172,7 @@ class MetricTile extends StatelessWidget {
           ),
           if (delta != null) ...[
             const SizedBox(height: 10),
-            StatusBadge(label: delta!, tone: StatusBadgeTone.accent),
+            StatusBadge(label: delta!, tone: deltaTone),
           ],
         ],
       ),

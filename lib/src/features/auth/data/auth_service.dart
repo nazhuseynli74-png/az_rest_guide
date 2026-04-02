@@ -12,6 +12,8 @@ class AuthService implements AuthGateway {
   AuthService._();
 
   static final AuthService instance = AuthService._();
+  static const Set<String> _adminEmails = {'admin@azrestguide.com'};
+  static const Set<String> _ownerEmails = {'owner@azrestguide.com'};
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -216,7 +218,10 @@ class AuthService implements AuthGateway {
       'favoritesCount': existingData['favoritesCount'] ?? 0,
       'reservationCount': existingData['reservationCount'] ?? 0,
       'reviewCount': existingData['reviewCount'] ?? 0,
-      'role': existingData['role'] ?? 'user',
+      'role': _resolveRole(
+        existingRole: existingData['role'] as String?,
+        email: user.email,
+      ),
       'isActive': true,
     };
     if (isNewUser) {
@@ -235,6 +240,21 @@ class AuthService implements AuthGateway {
       return 'User';
     }
     return email.split('@').first;
+  }
+
+  String _resolveRole({required String? existingRole, required String? email}) {
+    final normalizedExisting = (existingRole ?? '').trim().toLowerCase();
+    if (normalizedExisting == 'admin' || normalizedExisting == 'owner') {
+      return normalizedExisting;
+    }
+    final normalizedEmail = (email ?? '').trim().toLowerCase();
+    if (_adminEmails.contains(normalizedEmail)) {
+      return 'admin';
+    }
+    if (_ownerEmails.contains(normalizedEmail)) {
+      return 'owner';
+    }
+    return 'user';
   }
 
   AppException _mapAuthException(FirebaseAuthException error) {

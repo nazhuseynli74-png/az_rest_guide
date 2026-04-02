@@ -588,27 +588,51 @@ class _ReservationPageState extends ConsumerState<ReservationPage> {
                   keyboardType: TextInputType.emailAddress,
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _selectorTile(
-                        label: 'Date to come',
-                        value: dateText,
-                        icon: Icons.calendar_today_outlined,
-                        onTap: _isSubmitting ? null : _pickDate,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _selectorTile(
-                        label: 'Time to come',
-                        value: timeText,
-                        icon: Icons.access_time_outlined,
-                        onTap: _isSubmitting ? null : _pickTime,
-                      ),
-                    ),
-                  ],
-                ),
+	                Align(
+	                  alignment: Alignment.centerLeft,
+	                  child: Text(
+	                    'Date and time',
+	                    style: theme.textTheme.bodySmall?.copyWith(
+	                      color: _accentSoft,
+	                      fontWeight: FontWeight.w800,
+	                    ),
+	                  ),
+	                ),
+	                const SizedBox(height: 8),
+	                LayoutBuilder(
+	                  builder: (context, constraints) {
+	                    final compact = constraints.maxWidth < 430;
+	                    final children = [
+	                      SizedBox(
+	                        width: compact
+	                            ? double.infinity
+	                            : (constraints.maxWidth - 10) / 2,
+	                        child: _selectorTile(
+	                          label: loc.translate('selectDate'),
+	                          value: dateText,
+	                          icon: Icons.calendar_today_outlined,
+	                          onTap: _isSubmitting ? null : _pickDate,
+	                        ),
+	                      ),
+	                      SizedBox(
+	                        width: compact
+	                            ? double.infinity
+	                            : (constraints.maxWidth - 10) / 2,
+	                        child: _selectorTile(
+	                          label: loc.translate('selectTime'),
+	                          value: timeText,
+	                          icon: Icons.access_time_outlined,
+	                          onTap: _isSubmitting ? null : _pickTime,
+	                        ),
+	                      ),
+	                    ];
+	                    return Wrap(
+	                      spacing: 10,
+	                      runSpacing: 10,
+	                      children: children,
+	                    );
+	                  },
+	                ),
                 if (availableTimes.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Align(

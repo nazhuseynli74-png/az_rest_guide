@@ -75,6 +75,16 @@ class OwnerOverviewTab extends StatelessWidget {
               onRestaurantChanged: onRestaurantChanged,
             ),
             const SizedBox(height: 24),
+            _OverviewDashboardSection(
+              restaurant: restaurant,
+              metrics: metrics,
+              todayReservations: snapshot.todayReservations,
+              activeReservations: snapshot.activeReservations,
+              paymentHistoryAsync: paymentHistoryAsync,
+              supportTicketsAsync: supportTicketsAsync,
+              metricWidth: layout.metricWidth,
+            ),
+            const SizedBox(height: 24),
             _ExecutiveSummarySection(
               restaurant: restaurant,
               reservations: reservations,
@@ -275,6 +285,182 @@ class OwnerOverviewTab extends StatelessWidget {
       return reservation.restaurantId == restaurant.id &&
           _isActiveReservationStatus(reservation.status);
     }).length;
+  }
+}
+
+class _OverviewDashboardSection extends StatelessWidget {
+  const _OverviewDashboardSection({
+    required this.restaurant,
+    required this.metrics,
+    required this.todayReservations,
+    required this.activeReservations,
+    required this.paymentHistoryAsync,
+    required this.supportTicketsAsync,
+    required this.metricWidth,
+  });
+
+  final Restaurant? restaurant;
+  final ProfileMetrics metrics;
+  final int todayReservations;
+  final int activeReservations;
+  final AsyncValue<List<PaymentRecord>> paymentHistoryAsync;
+  final AsyncValue<List<SupportTicket>> supportTicketsAsync;
+  final double metricWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final restaurantLabel = restaurant?.name ?? loc.translate('ownerNoRestaurantSelected');
+    final revenue = paymentHistoryAsync.maybeWhen(
+      data: (payments) => payments.fold<double>(
+        0,
+        (sum, payment) => sum + payment.amount,
+      ),
+      orElse: () => 0,
+    );
+    final openTickets = supportTicketsAsync.maybeWhen(
+      data: (tickets) => tickets
+          .where((ticket) => ticket.status.toLowerCase() != 'resolved')
+          .length,
+      orElse: () => 0,
+    );
+    final revenueDelta = revenue >= 500
+        ? loc.translate('ownerTrendUp', args: {'value': '12'})
+        : revenue > 0
+            ? loc.translate('ownerTrendFlat')
+            : loc.translate('ownerWatchTrend');
+    final revenueTone = revenue >= 500
+        ? StatusBadgeTone.success
+        : revenue > 0
+            ? StatusBadgeTone.neutral
+            : StatusBadgeTone.warning;
+    final supportDelta = openTickets == 0
+        ? loc.translate('ownerExecutiveAllClear')
+        : openTickets <= 2
+            ? '${openTickets} ${loc.translate('ownerNotifTicketsTitle').toLowerCase()}'
+            : loc.translate('ownerExecutiveNeedsAttention');
+    final supportTone = openTickets == 0
+        ? StatusBadgeTone.success
+        : openTickets <= 2
+            ? StatusBadgeTone.warning
+            : StatusBadgeTone.danger;
+    return DashboardSection(
+      icon: Icons.dashboard_customize_outlined,
+      tone: StatusBadgeTone.accent,
+      title: loc.translate('ownerDashboardTitle'),
+      subtitle: restaurantLabel,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              SizedBox(
+                width: metricWidth,
+                child: MetricTile(
+                  label: loc.translate('ownerExecutiveTodayReservations'),
+                  value: '$todayReservations',
+                  icon: Icons.today_outlined,
+                ),
+              ),
+              SizedBox(
+                width: metricWidth,
+                child: MetricTile(
+                  label: loc.translate('recentReservationsTitle'),
+                  value: '$activeReservations',
+                  icon: Icons.event_seat_outlined,
+                ),
+              ),
+              SizedBox(
+                width: metricWidth,
+                child: MetricTile(
+                  label: loc.translate('reviewsStat'),
+                  value: '${metrics.reviewCount}',
+                  icon: Icons.rate_review_outlined,
+                ),
+              ),
+              SizedBox(
+                width: metricWidth,
+                child: MetricTile(
+                  label: loc.translate('averageRating'),
+                  value: metrics.averageRating.toStringAsFixed(1),
+                  icon: Icons.star_outline,
+                  delta: metrics.averageRating >= 4.5
+                      ? loc.translate('ownerStrongToday')
+                      : loc.translate('ownerWatchTrend'),
+                ),
+              ),
+              SizedBox(
+                width: metricWidth,
+                child: MetricTile(
+                  label: loc.translate('ownerRevenue'),
+                  value: '${revenue.toStringAsFixed(0)} AZN',
+                  icon: Icons.payments_outlined,
+                  delta: revenueDelta,
+                  deltaTone: revenueTone,
+                ),
+              ),
+              SizedBox(
+                width: metricWidth,
+                child: MetricTile(
+                  label: loc.translate('ownerOpenSupport'),
+                  value: '$openTickets',
+                  icon: Icons.support_agent_outlined,
+                  delta: supportDelta,
+                  deltaTone: supportTone,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.03),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppDesignSystem.borderSoft),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.translate('ownerExecutiveSummary'),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        restaurant == null
+                            ? loc.translate('ownerSelectRestaurantHint')
+                            : '${restaurant!.city} • ${restaurant!.category}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppDesignSystem.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                StatusBadge(
+                  label: restaurant == null
+                      ? loc.translate('ownerNeedsSelection')
+                      : loc.translate('ownerActive'),
+                  tone: restaurant == null
+                      ? StatusBadgeTone.warning
+                      : StatusBadgeTone.success,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

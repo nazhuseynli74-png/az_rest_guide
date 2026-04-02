@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,10 +56,11 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
           loc.translate('navMyOrders'),
           style: TextStyle(
-            color: Color(0xFF171717),
+            color: Colors.white,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -75,7 +76,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
             },
             icon: const Icon(
               Icons.support_agent_rounded,
-              color: Color(0xFF171717),
+              color: Colors.white,
             ),
           ),
           IconButton(
@@ -83,19 +84,19 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
             onPressed: _showNotificationsSheet,
             icon: Badge(
               isLabelVisible: _notifications.isNotEmpty,
-              label: Text('${_notifications.length}'),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: Color(0xFF171717),
+                  label: Text('${_notifications.length}'),
+                  child: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: Colors.white,
+                  ),
+                ),
               ),
-            ),
-          ),
           IconButton(
             tooltip: _simulatorEnabled ? 'Pause simulator' : 'Start simulator',
             onPressed: _toggleSimulator,
             icon: Icon(
               _simulatorEnabled ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
-              color: const Color(0xFF171717),
+              color: Colors.white,
             ),
           ),
         ],
@@ -116,14 +117,19 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                 .where(_matchesSearch)
                 .toList();
             if (orders.isEmpty) {
-              return const Center(
-                child: Text(
-                  'No food orders yet.',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Color(0xFF6F695F),
-                  ),
-                ),
+              return _OrdersPremiumEmptyState(
+                title: 'My Orders',
+                subtitle: 'Track your orders, receipts and support in one place.',
+                primaryLabel: 'Browse Restaurants',
+                secondaryLabel: 'Contact Support',
+                onPrimaryTap: () => Navigator.of(context).maybePop(),
+                onSecondaryTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const _SupportTicketsPage(),
+                    ),
+                  );
+                },
               );
             }
             return Column(
@@ -210,14 +216,24 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                 ),
                 Expanded(
                   child: filteredOrders.isEmpty
-                      ? Center(
-                          child: Text(
-                            loc.translate('ordersFilterEmpty'),
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: Color(0xFF6F695F),
-                            ),
-                          ),
+                      ? _OrdersPremiumEmptyState(
+                          title: 'Filter nÉ™ticÉ™si boÅŸdur',
+                          subtitle: loc.translate('ordersFilterEmpty'),
+                          primaryLabel: 'Filtri sÄ±fÄ±rla',
+                          secondaryLabel: 'BÃ¼tÃ¼n sifariÅŸlÉ™r',
+                          onPrimaryTap: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                              _selectedFilter = _OrdersFilter.active;
+                            });
+                          },
+                          onSecondaryTap: () {
+                            setState(() {
+                              _searchQuery = '';
+                              _selectedFilter = _OrdersFilter.active;
+                            });
+                          },
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
@@ -624,6 +640,649 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         builder: (_) => FoodCheckoutPage(
           restaurant: restaurant!,
           entries: items,
+        ),
+      ),
+    );
+  }
+}
+
+class _OrdersEmptyState extends StatelessWidget {
+  const _OrdersEmptyState({
+    required this.title,
+    required this.subtitle,
+    required this.primaryLabel,
+    required this.secondaryLabel,
+    required this.onPrimaryTap,
+    required this.onSecondaryTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String primaryLabel;
+  final String secondaryLabel;
+  final VoidCallback onPrimaryTap;
+  final VoidCallback onSecondaryTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2F3D6B), Color(0xFF1D2742)],
+            ),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFF8FA6E8), width: 1.2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x55314B8A),
+                blurRadius: 28,
+                offset: Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _EmptyMetricPill(
+                    icon: Icons.timelapse_rounded,
+                    label: 'CanlÄ± status izlÉ™mÉ™',
+                  ),
+                  _EmptyMetricPill(
+                    icon: Icons.picture_as_pdf_outlined,
+                    label: 'QÉ™bz exportu',
+                  ),
+                  _EmptyMetricPill(
+                    icon: Icons.support_agent_rounded,
+                    label: 'DÉ™stÉ™k tarixÃ§É™si',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: onPrimaryTap,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF1D2742),
+                ),
+                child: Text(primaryLabel),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onSecondaryTap,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white70),
+                ),
+                child: Text(secondaryLabel),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyMetricPill extends StatelessWidget {
+  const _EmptyMetricPill({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: Colors.white),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrdersPremiumEmptyState extends StatefulWidget {
+  const _OrdersPremiumEmptyState({
+    required this.title,
+    required this.subtitle,
+    required this.primaryLabel,
+    required this.secondaryLabel,
+    required this.onPrimaryTap,
+    required this.onSecondaryTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String primaryLabel;
+  final String secondaryLabel;
+  final VoidCallback onPrimaryTap;
+  final VoidCallback onSecondaryTap;
+
+  @override
+  State<_OrdersPremiumEmptyState> createState() => _OrdersPremiumEmptyStateState();
+}
+
+class _OrdersPremiumEmptyStateState extends State<_OrdersPremiumEmptyState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _fade = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.05),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 720;
+        final isCompact = constraints.maxWidth < 420;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: FadeTransition(
+                  opacity: _fade,
+                  child: SlideTransition(
+                    position: _slide,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(isWide ? 30 : 24),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFF28437A), Color(0xFF131C31)],
+                            ),
+                            borderRadius: BorderRadius.circular(32),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x66000000),
+                                blurRadius: 34,
+                                offset: Offset(0, 18),
+                              ),
+                              BoxShadow(
+                                color: Color(0x332A5FCB),
+                                blurRadius: 48,
+                                offset: Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.receipt_long_rounded,
+                                  color: Colors.white,
+                                  size: 34,
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              Text(
+                                'My Orders',
+                                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Track your orders, receipts and support in one place.',
+                                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.05),
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.1),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.34),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 10),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'No orders yet',
+                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Start exploring restaurants and place your first order.',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Colors.white.withValues(alpha: 0.78),
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              GridView.count(
+                                crossAxisCount: isWide ? 3 : 1,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: isWide ? 1.35 : (isCompact ? 2.05 : 2.3),
+                                children: const [
+                                  _EmptyDashboardStat(
+                                    icon: Icons.local_shipping_outlined,
+                                    value: '0',
+                                    label: 'Active Orders',
+                                  ),
+                                  _EmptyDashboardStat(
+                                    icon: Icons.picture_as_pdf_outlined,
+                                    value: '0',
+                                    label: 'Receipts',
+                                  ),
+                                  _EmptyDashboardStat(
+                                    icon: Icons.support_agent_rounded,
+                                    value: '0',
+                                    label: 'Support Tickets',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: const [
+                                  _EmptyMetricPill(
+                                    icon: Icons.timelapse_rounded,
+                                    label: 'Live order tracking',
+                                  ),
+                                  _EmptyMetricPill(
+                                    icon: Icons.picture_as_pdf_outlined,
+                                    label: 'Receipt export',
+                                  ),
+                                  _EmptyMetricPill(
+                                    icon: Icons.support_agent_rounded,
+                                    label: 'Support timeline',
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        isWide
+                            ? Row(
+                                children: [
+                                  Expanded(
+                                    child: _EmptyActionButton(
+                                      filled: true,
+                                      label: widget.primaryLabel,
+                                      onTap: widget.onPrimaryTap,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _EmptyActionButton(
+                                      filled: false,
+                                      label: widget.secondaryLabel,
+                                      onTap: widget.onSecondaryTap,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: _EmptyActionButton(
+                                      filled: true,
+                                      label: widget.primaryLabel,
+                                      onTap: widget.onPrimaryTap,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: _EmptyActionButton(
+                                      filled: false,
+                                      label: widget.secondaryLabel,
+                                      onTap: widget.onSecondaryTap,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EmptyDashboardStat extends StatefulWidget {
+  const _EmptyDashboardStat({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  State<_EmptyDashboardStat> createState() => _EmptyDashboardStatState();
+}
+
+class _EmptyDashboardStatState extends State<_EmptyDashboardStat> {
+  bool _hovered = false;
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) => _setHovered(false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.02 : 1.0,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: _hovered ? 0.11 : 0.08),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: _hovered ? 0.18 : 0.12),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: _hovered ? 0.22 : 0.16),
+                blurRadius: _hovered ? 24 : 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: _hovered ? 0.18 : 0.14),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(widget.icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                widget.value,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                widget.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.82),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyActionButton extends StatefulWidget {
+  const _EmptyActionButton({
+    required this.filled,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool filled;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_EmptyActionButton> createState() => _EmptyActionButtonState();
+}
+
+class _EmptyActionButtonState extends State<_EmptyActionButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  void _setHovered(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = _pressed ? 0.985 : (_hovered ? 1.02 : 1.0);
+    final filled = widget.filled;
+    final borderRadius = BorderRadius.circular(18);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) {
+        _setHovered(false);
+        _setPressed(false);
+      },
+      child: GestureDetector(
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        child: AnimatedScale(
+          scale: scale,
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              boxShadow: [
+                if (filled)
+                  BoxShadow(
+                    color: const Color(0xFFE5C768).withValues(
+                      alpha: _hovered ? 0.34 : 0.18,
+                    ),
+                    blurRadius: _hovered ? 28 : 16,
+                    offset: const Offset(0, 10),
+                  )
+                else
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: _hovered ? 0.18 : 0.1),
+                    blurRadius: _hovered ? 20 : 12,
+                    offset: const Offset(0, 8),
+                  ),
+              ],
+            ),
+            child: filled
+                ? FilledButton(
+                    onPressed: widget.onTap,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFE5C768),
+                      foregroundColor: const Color(0xFF151515),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      padding: const EdgeInsets.symmetric(vertical: 17),
+                      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+                    ),
+                    child: Text(
+                      widget.label,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  )
+                : OutlinedButton(
+                    onPressed: widget.onTap,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+                      backgroundColor: Colors.white.withValues(
+                        alpha: _hovered ? 0.06 : 0.03,
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 17),
+                      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+                    ),
+                    child: Text(
+                      widget.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+          ),
         ),
       ),
     );

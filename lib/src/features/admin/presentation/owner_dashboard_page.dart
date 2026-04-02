@@ -39,22 +39,8 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final dashboardAsync = ref.watch(ownerDashboardControllerProvider);
-    final runningActions = ref.watch(ownerActionStatusProvider);
-    final currentRole =
-        ref.watch(currentUserRoleProvider).valueOrNull ?? AppUserRole.guest;
-
-    if (currentRole != AppUserRole.admin && currentRole != AppUserRole.owner) {
-      return Scaffold(
-        backgroundColor: AppDesignSystem.background,
-        appBar: AppBar(title: Text(loc.translate('ownerDashboardTitle'))),
-        body: Center(
-          child: Text(loc.translate('ownerAccessDenied')),
-        ),
-      );
-    }
-
-    return dashboardAsync.when(
+    final roleAsync = ref.watch(currentUserRoleProvider);
+    return roleAsync.when(
       loading: () => Scaffold(
         backgroundColor: AppDesignSystem.background,
         appBar: AppBar(title: Text(loc.translate('ownerDashboardTitle'))),
@@ -74,144 +60,198 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white),
                 ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () =>
-                      ref.read(ownerDashboardControllerProvider.notifier).refresh(),
-                  child: Text(loc.translate('ownerRetry')),
-                ),
               ],
             ),
           ),
         ),
       ),
-      data: (dashboard) {
-        final authUser = ref.watch(authServiceProvider).currentUser;
-        final restaurant = dashboard.selectedRestaurant;
-        final canManageSelectedRestaurant = currentRole == AppUserRole.admin ||
-            (currentRole == AppUserRole.owner &&
-                restaurant != null &&
-                restaurant.ownerId.isNotEmpty &&
-                restaurant.ownerId == authUser?.uid);
-
-        return DefaultTabController(
-          length: 3,
-          child: Scaffold(
+      data: (currentRole) {
+        if (currentRole == AppUserRole.guest) {
+          return Scaffold(
             backgroundColor: AppDesignSystem.background,
-            appBar: AppBar(
-              title: Text(loc.translate('ownerDashboardTitle')),
-              bottom: TabBar(
-                tabs: [
-                  Tab(text: loc.translate('ownerTabOverview')),
-                  Tab(text: loc.translate('ownerTabAdd')),
-                  Tab(text: loc.translate('ownerTabManage')),
-                ],
+            appBar: AppBar(title: Text(loc.translate('ownerDashboardTitle'))),
+            body: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: EmptyStateCard(
+                  icon: Icons.lock_outline,
+                  title: loc.translate('ownerAccessDenied'),
+                  subtitle: loc.translate('authToggleToSignIn'),
+                  tone: StatusBadgeTone.warning,
+                ),
               ),
             ),
-            body: Stack(
-              children: [
-                TabBarView(
+          );
+        }
+
+        final dashboardAsync = ref.watch(ownerDashboardControllerProvider);
+        final runningActions = ref.watch(ownerActionStatusProvider);
+        return dashboardAsync.when(
+          loading: () => Scaffold(
+            backgroundColor: AppDesignSystem.background,
+            appBar: AppBar(title: Text(loc.translate('ownerDashboardTitle'))),
+            body: const DashboardLoadingView(),
+          ),
+          error: (error, _) => Scaffold(
+            backgroundColor: AppDesignSystem.background,
+            appBar: AppBar(title: Text(loc.translate('ownerDashboardTitle'))),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    OwnerOverviewTab(
-                      restaurants: dashboard.restaurants,
-                      selectedRestaurant: restaurant,
-                      metrics: dashboard.metrics,
-                      recentReservations: dashboard.recentReservations,
-                      reviews: dashboard.selectedRestaurantReviews,
-                      fcmToken: dashboard.fcmToken,
-                      userRole: currentRole,
-                      canManageSelectedRestaurant: canManageSelectedRestaurant,
-                      reservationDisplayCount: dashboard.reservationDisplayCount,
-                      hasMoreReservations: dashboard.hasMoreReservations,
-                      paymentHistoryAsync: ref.watch(paymentHistoryProvider),
-                      supportTicketsAsync: ref.watch(supportTicketsProvider),
-                      isUpdatingReservationStatus:
-                          runningActions.contains(
-                            OwnerDashboardActionKeys.reservationStatus,
-                          ),
-                      onRestaurantChanged: _handleRestaurantChanged,
-                      onUpdateReservationStatus: _updateReservationStatus,
-                      onLoadMoreReservations: () => ref
-                          .read(ownerDashboardControllerProvider.notifier)
-                          .loadMoreReservations(),
+                    Text(
+                      appErrorMessage(error),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
                     ),
-                    OwnerAddRestaurantTab(
-                      initialCity: widget.initialCity,
-                      recentSubmissions: dashboard.recentSubmissions,
-                      fcmToken: dashboard.fcmToken,
-                      isSubmitting:
-                          runningActions.contains(OwnerDashboardActionKeys.submitOwner),
-                      onSubmit: _submitOwnerRestaurant,
-                    ),
-                    OwnerManageTab(
-                      restaurants: dashboard.restaurants,
-                      selectedRestaurant: restaurant,
-                      onRestaurantChanged: _handleRestaurantChanged,
-                      draftMenu: dashboard.draftMenu,
-                      draftImages: dashboard.draftImages,
-                      draftAvailability: dashboard.draftAvailability,
-                      reviews: dashboard.selectedRestaurantReviews,
-                      isLoadingReviews: dashboard.isLoadingSelectedReviews,
-                      isCampaignHappyHour: dashboard.isCampaignHappyHour,
-                      isCreatingCampaign: runningActions.contains(
-                        OwnerDashboardActionKeys.campaignCreate,
-                      ),
-                      isDeletingCampaign: runningActions.contains(
-                        OwnerDashboardActionKeys.campaignDelete,
-                      ),
-                      isUpdatingMenu:
-                          runningActions.contains(OwnerDashboardActionKeys.updateMenu),
-                      isUpdatingImages:
-                          runningActions.contains(OwnerDashboardActionKeys.updateImages),
-                      isUpdatingPrice:
-                          runningActions.contains(OwnerDashboardActionKeys.updatePrice),
-                      isUpdatingAvailability:
-                          runningActions.contains(
-                            OwnerDashboardActionKeys.updateAvailability,
-                          ),
-                      isUpdatingReviewReply: runningActions.contains(
-                        OwnerDashboardActionKeys.reviewReply,
-                      ),
-                      canManageSelectedRestaurant: canManageSelectedRestaurant,
-                      onCampaignHappyHourChanged: (value) {
-                        ref
-                            .read(ownerDashboardControllerProvider.notifier)
-                            .setCampaignHappyHour(value);
-                      },
-                      onCreateCampaign: _createCampaign,
-                      onDeleteCampaign: _deleteCampaign,
-                      onAddMenuItem: _addDraftMenuItem,
-                      onSubmitMenu: _updateMenu,
-                      onAddImage: _addDraftImage,
-                      onSubmitImages: _updateImages,
-                      onClearDraftMenu: () => ref
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => ref
                           .read(ownerDashboardControllerProvider.notifier)
-                          .clearDraftMenu(),
-                      onRemoveDraftMenuItem: (item) => ref
-                          .read(ownerDashboardControllerProvider.notifier)
-                          .removeDraftMenuItem(item),
-                      onRemoveDraftImage: (url) => ref
-                          .read(ownerDashboardControllerProvider.notifier)
-                          .removeDraftImage(url),
-                      onAvailabilityChanged: (slot, enabled) => ref
-                          .read(ownerDashboardControllerProvider.notifier)
-                          .updateAvailabilitySlot(slot, enabled),
-                      onUpdatePrice: _updatePriceRange,
-                      onUpdateAvailability: _updateAvailability,
-                      onEditReviewReply: _editReviewReply,
+                          .refresh(),
+                      child: Text(loc.translate('ownerRetry')),
                     ),
                   ],
                 ),
-                if (dashboard.isRefreshing)
-                  const Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: LinearProgressIndicator(minHeight: 2),
-                  ),
-              ],
+              ),
             ),
           ),
+          data: (dashboard) {
+            final authUser = ref.watch(authServiceProvider).currentUser;
+            final restaurant = dashboard.selectedRestaurant;
+            final canManageSelectedRestaurant = currentRole == AppUserRole.admin ||
+                (currentRole == AppUserRole.owner &&
+                    restaurant != null &&
+                    restaurant.ownerId.isNotEmpty &&
+                    restaurant.ownerId == authUser?.uid);
+
+            final initialTabIndex = dashboard.restaurants.isEmpty ? 1 : 0;
+            return DefaultTabController(
+              initialIndex: initialTabIndex,
+              length: 3,
+              child: Scaffold(
+                backgroundColor: AppDesignSystem.background,
+                appBar: AppBar(
+                  title: Text(loc.translate('ownerDashboardTitle')),
+                  bottom: TabBar(
+                    tabs: [
+                      Tab(text: loc.translate('ownerTabOverview')),
+                      Tab(text: loc.translate('ownerTabAdd')),
+                      Tab(text: loc.translate('ownerTabManage')),
+                    ],
+                  ),
+                ),
+                body: Stack(
+                  children: [
+                    TabBarView(
+                      children: [
+                        OwnerOverviewTab(
+                          restaurants: dashboard.restaurants,
+                          selectedRestaurant: restaurant,
+                          metrics: dashboard.metrics,
+                          recentReservations: dashboard.recentReservations,
+                          reviews: dashboard.selectedRestaurantReviews,
+                          fcmToken: dashboard.fcmToken,
+                          userRole: currentRole,
+                          canManageSelectedRestaurant: canManageSelectedRestaurant,
+                          reservationDisplayCount: dashboard.reservationDisplayCount,
+                          hasMoreReservations: dashboard.hasMoreReservations,
+                          paymentHistoryAsync: ref.watch(paymentHistoryProvider),
+                          supportTicketsAsync: ref.watch(supportTicketsProvider),
+                          isUpdatingReservationStatus:
+                              runningActions.contains(
+                                OwnerDashboardActionKeys.reservationStatus,
+                              ),
+                          onRestaurantChanged: _handleRestaurantChanged,
+                          onUpdateReservationStatus: _updateReservationStatus,
+                          onLoadMoreReservations: () => ref
+                              .read(ownerDashboardControllerProvider.notifier)
+                              .loadMoreReservations(),
+                        ),
+                        OwnerAddRestaurantTab(
+                          initialCity: widget.initialCity,
+                          recentSubmissions: dashboard.recentSubmissions,
+                          fcmToken: dashboard.fcmToken,
+                          isSubmitting: runningActions.contains(
+                            OwnerDashboardActionKeys.submitOwner,
+                          ),
+                          onSubmit: _submitOwnerRestaurant,
+                        ),
+                        OwnerManageTab(
+                          restaurants: dashboard.restaurants,
+                          selectedRestaurant: restaurant,
+                          onRestaurantChanged: _handleRestaurantChanged,
+                          draftMenu: dashboard.draftMenu,
+                          draftImages: dashboard.draftImages,
+                          draftAvailability: dashboard.draftAvailability,
+                          reviews: dashboard.selectedRestaurantReviews,
+                          isLoadingReviews: dashboard.isLoadingSelectedReviews,
+                          isCampaignHappyHour: dashboard.isCampaignHappyHour,
+                          isCreatingCampaign: runningActions.contains(
+                            OwnerDashboardActionKeys.campaignCreate,
+                          ),
+                          isDeletingCampaign: runningActions.contains(
+                            OwnerDashboardActionKeys.campaignDelete,
+                          ),
+                          isUpdatingMenu: runningActions.contains(
+                            OwnerDashboardActionKeys.updateMenu,
+                          ),
+                          isUpdatingImages: runningActions.contains(
+                            OwnerDashboardActionKeys.updateImages,
+                          ),
+                          isUpdatingPrice: runningActions.contains(
+                            OwnerDashboardActionKeys.updatePrice,
+                          ),
+                          isUpdatingAvailability: runningActions.contains(
+                            OwnerDashboardActionKeys.updateAvailability,
+                          ),
+                          isUpdatingReviewReply: runningActions.contains(
+                            OwnerDashboardActionKeys.reviewReply,
+                          ),
+                          canManageSelectedRestaurant: canManageSelectedRestaurant,
+                          onCampaignHappyHourChanged: (value) {
+                            ref
+                                .read(ownerDashboardControllerProvider.notifier)
+                                .setCampaignHappyHour(value);
+                          },
+                          onCreateCampaign: _createCampaign,
+                          onDeleteCampaign: _deleteCampaign,
+                          onAddMenuItem: _addDraftMenuItem,
+                          onSubmitMenu: _updateMenu,
+                          onAddImage: _addDraftImage,
+                          onSubmitImages: _updateImages,
+                          onClearDraftMenu: () => ref
+                              .read(ownerDashboardControllerProvider.notifier)
+                              .clearDraftMenu(),
+                          onRemoveDraftMenuItem: (item) => ref
+                              .read(ownerDashboardControllerProvider.notifier)
+                              .removeDraftMenuItem(item),
+                          onRemoveDraftImage: (url) => ref
+                              .read(ownerDashboardControllerProvider.notifier)
+                              .removeDraftImage(url),
+                          onAvailabilityChanged: (slot, enabled) => ref
+                              .read(ownerDashboardControllerProvider.notifier)
+                              .updateAvailabilitySlot(slot, enabled),
+                          onUpdatePrice: _updatePriceRange,
+                          onUpdateAvailability: _updateAvailability,
+                          onEditReviewReply: _editReviewReply,
+                        ),
+                      ],
+                    ),
+                    if (dashboard.isRefreshing)
+                      const Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );

@@ -37,6 +37,12 @@ class OwnerAddRestaurantTab extends StatefulWidget {
 
 class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
   final _formKey = GlobalKey<FormState>();
+  final _cityFocusNode = FocusNode();
+  final _restaurantFocusNode = FocusNode();
+  final _categoryFocusNode = FocusNode();
+  final _addressFocusNode = FocusNode();
+  final _phoneFocusNode = FocusNode();
+  final _emailFocusNode = FocusNode();
   late final TextEditingController _cityController;
   late final TextEditingController _restaurantController;
   late final TextEditingController _categoryController;
@@ -69,6 +75,12 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
 
   @override
   void dispose() {
+    _cityFocusNode.dispose();
+    _restaurantFocusNode.dispose();
+    _categoryFocusNode.dispose();
+    _addressFocusNode.dispose();
+    _phoneFocusNode.dispose();
+    _emailFocusNode.dispose();
     for (final controller in _controllers) {
       controller.removeListener(_handleFieldChanged);
       controller.dispose();
@@ -128,9 +140,31 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
           tone: StatusBadgeTone.accent,
           title: loc.translate('ownerAddRestaurant'),
           subtitle: loc.translate('ownerAddRestaurantSubtitle'),
-          child: _OwnerAddHero(
-            submissionCount: widget.recentSubmissions.length,
-            hasPushReady: widget.fcmToken != null,
+          child: Column(
+            children: [
+              _OwnerAddHero(
+                submissionCount: widget.recentSubmissions.length,
+                hasPushReady: widget.fcmToken != null,
+              ),
+              const SizedBox(height: 16),
+              _OwnerAddStarterDashboard(
+                readiness: readiness,
+                submissionCount: widget.recentSubmissions.length,
+                hasPushReady: widget.fcmToken != null,
+              ),
+            ],
+          ),
+        );
+        final checklistSection = DashboardSection(
+          icon: Icons.checklist_rtl_outlined,
+          tone: StatusBadgeTone.warning,
+          title: 'Nə daxil edilməlidir',
+          subtitle: 'Panel boş qalmasın deyə əsas addımlar burada göstərilir.',
+          child: _OwnerAddChecklist(
+            onCityTap: () => _focusField(_cityFocusNode),
+            onRestaurantTap: () => _focusField(_restaurantFocusNode),
+            onAddressTap: () => _focusField(_addressFocusNode),
+            onSubmitTap: _submit,
           ),
         );
         final formSection = DashboardSection(
@@ -151,6 +185,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                     loc.translate('ownerCityField'),
                     icon: Icons.location_city_outlined,
                     state: readiness.cityState,
+                    focusNode: _cityFocusNode,
                   ),
                   const SizedBox(height: 12),
                   _buildField(
@@ -160,6 +195,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                     validatorMessage: loc.translate('adminRestaurantNameRequired'),
                     icon: Icons.storefront_outlined,
                     state: readiness.restaurantState,
+                    focusNode: _restaurantFocusNode,
                   ),
                   const SizedBox(height: 12),
                   _buildField(
@@ -169,6 +205,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                     validatorMessage: loc.translate('adminCategoryRequired'),
                     icon: Icons.local_dining_outlined,
                     state: readiness.categoryState,
+                    focusNode: _categoryFocusNode,
                   ),
                   const SizedBox(height: 12),
                   _buildField(
@@ -178,6 +215,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                     validatorMessage: loc.translate('addressLabel'),
                     icon: Icons.place_outlined,
                     state: readiness.addressState,
+                    focusNode: _addressFocusNode,
                   ),
                   const SizedBox(height: 12),
                   _buildField(
@@ -186,6 +224,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                     loc.translate('phoneLabel'),
                     icon: Icons.phone_outlined,
                     state: readiness.phoneState,
+                    focusNode: _phoneFocusNode,
                   ),
                   const SizedBox(height: 12),
                   _buildField(
@@ -194,6 +233,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                     loc.translate('emailLabel'),
                     icon: Icons.alternate_email_outlined,
                     state: readiness.emailState,
+                    focusNode: _emailFocusNode,
                   ),
                   const SizedBox(height: 18),
                   Align(
@@ -356,6 +396,8 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
             children: [
               heroSection,
               const SizedBox(height: 24),
+              checklistSection,
+              const SizedBox(height: 24),
               formSection,
               const SizedBox(height: 24),
               submissionsSection,
@@ -376,6 +418,8 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
                   flex: 3,
                   child: Column(
                     children: [
+                      checklistSection,
+                      const SizedBox(height: 24),
                       submissionsSection,
                       const SizedBox(height: 24),
                       pushSection,
@@ -401,6 +445,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
     String label, {
     String? validatorMessage,
     IconData? icon,
+    FocusNode? focusNode,
     _ReadinessState state = _ReadinessState.empty,
   }) {
     return Container(
@@ -412,6 +457,7 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
       ),
       child: TextFormField(
         controller: controller,
+        focusNode: focusNode,
         validator: validatorMessage == null
             ? null
             : (value) => (value == null || value.trim().isEmpty)
@@ -432,6 +478,10 @@ class _OwnerAddRestaurantTabState extends State<OwnerAddRestaurantTab> {
         ),
       ),
     );
+  }
+
+  void _focusField(FocusNode node) {
+    FocusScope.of(context).requestFocus(node);
   }
 }
 
@@ -675,6 +725,193 @@ class _OwnerAddHero extends StatelessWidget {
                 color: Colors.white,
                 size: 30,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OwnerAddStarterDashboard extends StatelessWidget {
+  const _OwnerAddStarterDashboard({
+    required this.readiness,
+    required this.submissionCount,
+    required this.hasPushReady,
+  });
+
+  final _AddFormReadiness readiness;
+  final int submissionCount;
+  final bool hasPushReady;
+
+  int get _readyFields {
+    final states = [
+      readiness.cityState,
+      readiness.restaurantState,
+      readiness.categoryState,
+      readiness.addressState,
+      readiness.phoneState,
+      readiness.emailState,
+    ];
+    return states.where((state) => state != _ReadinessState.empty).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        SizedBox(
+          width: 220,
+          child: MetricTile(
+            label: 'Hazır sahələr',
+            value: '$_readyFields / 6',
+            icon: Icons.rule_folder_outlined,
+            delta: _readyFields >= 4 ? 'Yaxşı başlanğıc' : 'Doldurmağa davam et',
+            deltaTone:
+                _readyFields >= 4 ? StatusBadgeTone.success : StatusBadgeTone.warning,
+          ),
+        ),
+        SizedBox(
+          width: 220,
+          child: MetricTile(
+            label: 'Göndərişlər',
+            value: '$submissionCount',
+            icon: Icons.outbox_outlined,
+            delta: submissionCount > 0 ? 'Aktiv tarixçə' : 'İlk göndəriş gözlənir',
+            deltaTone:
+                submissionCount > 0 ? StatusBadgeTone.accent : StatusBadgeTone.neutral,
+          ),
+        ),
+        SizedBox(
+          width: 220,
+          child: MetricTile(
+            label: 'Push statusu',
+            value: hasPushReady ? 'Hazırdır' : 'Gözləyir',
+            icon: Icons.notifications_active_outlined,
+            delta: hasPushReady ? 'Bildirişlər aktivdir' : 'Token gözlənilir',
+            deltaTone:
+                hasPushReady ? StatusBadgeTone.success : StatusBadgeTone.warning,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OwnerAddChecklist extends StatelessWidget {
+  const _OwnerAddChecklist({
+    required this.onCityTap,
+    required this.onRestaurantTap,
+    required this.onAddressTap,
+    required this.onSubmitTap,
+  });
+
+  final VoidCallback onCityTap;
+  final VoidCallback onRestaurantTap;
+  final VoidCallback onAddressTap;
+  final VoidCallback onSubmitTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _ChecklistTile(
+          step: '1',
+          title: 'Şəhəri daxil et',
+          subtitle: 'Restoranın yerləşdiyi şəhəri və ya rayonu yaz.',
+          onTap: onCityTap,
+        ),
+        const SizedBox(height: 12),
+        _ChecklistTile(
+          step: '2',
+          title: 'Restoran adını və kateqoriyanı yaz',
+          subtitle: 'Müştərinin görəcəyi əsas təqdimat buradan başlayır.',
+          onTap: onRestaurantTap,
+        ),
+        const SizedBox(height: 12),
+        _ChecklistTile(
+          step: '3',
+          title: 'Ünvan və əlaqə əlavə et',
+          subtitle: 'Telefon və email opsionaldır, amma paneli daha dolu göstərir.',
+          onTap: onAddressTap,
+        ),
+        const SizedBox(height: 12),
+        _ChecklistTile(
+          step: '4',
+          title: 'Göndər və idarəyə keç',
+          subtitle: 'Göndərişdən sonra menyu, şəkil və kampaniya hissəsi açılır.',
+          onTap: onSubmitTap,
+        ),
+      ],
+    );
+  }
+}
+
+class _ChecklistTile extends StatelessWidget {
+  const _ChecklistTile({
+    required this.step,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String step;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: onTap,
+      child: DashboardCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppDesignSystem.primary.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                step,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: AppDesignSystem.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.arrow_forward_rounded,
+              color: AppDesignSystem.textMuted,
+              size: 18,
             ),
           ],
         ),

@@ -40,7 +40,7 @@ class HomeRestaurantCarouselSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.small),
         SizedBox(
-          height: 292,
+          height: 330,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
@@ -51,6 +51,7 @@ class HomeRestaurantCarouselSection extends StatelessWidget {
               return HomeRestaurantHighlightCard(
                 key: ValueKey(restaurant.id),
                 restaurant: restaurant,
+                showTrendBadge: index < 3,
                 onTap: () => onTapRestaurant(restaurant),
               );
             },
@@ -95,7 +96,7 @@ class HomeRecommendationCarouselSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.small),
         SizedBox(
-          height: 320,
+          height: 338,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
@@ -107,6 +108,7 @@ class HomeRecommendationCarouselSection extends StatelessWidget {
                 key: ValueKey(entry.restaurant.id),
                 restaurant: entry.restaurant,
                 whyReasons: entry.reasons,
+                showTrendBadge: index < 3,
                 onTap: () => onTapRestaurant(entry.restaurant),
               );
             },
@@ -149,7 +151,7 @@ class HomeTrendingReelsSection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.small),
         SizedBox(
-          height: 332,
+          height: 348,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
@@ -197,82 +199,98 @@ class HomeTopTenSection extends StatelessWidget {
             title: title,
           ),
           const SizedBox(height: AppSpacing.small),
-          Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF171717), Color(0xFF111111)],
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: const Color(0xFF5E4B29)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 10),
-                ),
-              ],
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: restaurants.length.clamp(0, 4),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 1.12,
             ),
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: restaurants.length,
-              separatorBuilder: (context, index) => const Divider(
-                height: 1,
-                indent: AppSpacing.medium,
-                endIndent: AppSpacing.medium,
-                color: Color(0x335E4B29),
-              ),
-              itemBuilder: (_, index) {
-                final restaurant = restaurants[index];
-                final rank = index + 1;
-                return ListTile(
-                  leading: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: const Color(0xFFE0B84F),
-                    child: Text(
-                      '$rank',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFF111111),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+            itemBuilder: (_, index) {
+              final restaurant = restaurants[index];
+              final imageUrl = restaurant.images.isNotEmpty ? restaurant.images.first : '';
+              return InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: () => onTapRestaurant(restaurant),
+                child: Ink(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A1A1A),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFF262626)),
                   ),
-                  title: Text(
-                    restaurant.name,
-                    style: const TextStyle(
-                      color: Color(0xFFF7EBCB),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  subtitle: Text(
-                    restaurant.category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFFD1C19B)),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star, color: Color(0xFFE0B84F), size: 18),
-                      const SizedBox(width: 4),
-                      Text(
-                        restaurant.reviews.isEmpty
-                            ? emptyRatingLabel
-                            : restaurant.averageRating.toStringAsFixed(1),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFFF7EBCB),
-                          fontWeight: FontWeight.w700,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: imageUrl.isEmpty
+                                ? Container(
+                                    color: const Color(0xFF242424),
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.restaurant_rounded,
+                                      color: Color(0xFFFFB800),
+                                    ),
+                                  )
+                                : AppNetworkImage(
+                                    imageUrl: imageUrl,
+                                    fit: BoxFit.cover,
+                                    memCacheWidth: 720,
+                                  ),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        Text(
+                          restaurant.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          restaurant.reviews.isEmpty
+                              ? '$emptyRatingLabel • ${restaurant.city}'
+                              : '${restaurant.averageRating.toStringAsFixed(1)} • ${restaurant.city}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFB8B8B8),
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF232323),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            restaurant.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFFEAEAEA),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  onTap: () => onTapRestaurant(restaurant),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.large),
         ],
@@ -287,11 +305,13 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
     required this.restaurant,
     required this.onTap,
     this.whyReasons = const <String>[],
+    this.showTrendBadge = false,
   });
 
   final Restaurant restaurant;
   final VoidCallback onTap;
   final List<String> whyReasons;
+  final bool showTrendBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -299,33 +319,16 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
     final ratingLabel = restaurant.reviews.isEmpty
         ? 'New'
         : restaurant.averageRating.toStringAsFixed(1);
-    final isTrending = restaurant.reviewCount >= 8 || restaurant.campaigns.isNotEmpty;
-    final caption = restaurant.isSponsored
-        ? (restaurant.sponsorshipLabel.isNotEmpty
-            ? restaurant.sponsorshipLabel
-            : 'Sponsored pick')
-        : '${restaurant.reviewCount} reviews';
     return SizedBox(
-      width: 250,
+      width: 232,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(24),
         child: Ink(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF171717), Color(0xFF0E0E0F)],
-            ),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: const Color(0xFF5E4B29)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 20,
-                offset: Offset(0, 12),
-              ),
-            ],
+            color: const Color(0xFF1A1A1A),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFF262626)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -333,192 +336,159 @@ class HomeRestaurantHighlightCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: 168,
+                  height: 132,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(18),
                         child: AppNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
-                          errorWidget: Container(color: const Color(0xFF23201C)),
+                          memCacheWidth: 720,
+                          errorWidget: Container(color: const Color(0xFF232323)),
                         ),
                       ),
                       Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(18),
                           gradient: const LinearGradient(
                             begin: Alignment.bottomCenter,
                             end: Alignment.topCenter,
                             colors: [
-                              Color(0xEF111111),
-                              Color(0x88111111),
+                              Color(0xB8000000),
+                              Color(0x33000000),
                               Colors.transparent,
                             ],
                           ),
                         ),
                       ),
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                          Container(
+                      if (showTrendBadge)
+                        Positioned(
+                          left: 10,
+                          top: 10,
+                          child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE0B84F),
+                              color: Colors.black.withValues(alpha: 0.68),
                               borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: const Color(0xFF2B2B2B)),
                             ),
-                            child: Text(
-                              restaurant.city,
-                              style: const TextStyle(
-                                color: Color(0xFF151515),
+                            child: const Text(
+                              'Trendde',
+                              style: TextStyle(
+                                color: Colors.white,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          if (isTrending) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF9E3A2A),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Text(
-                                'Trenddə',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                          ],
-                        ),
-                      ),
-                    Positioned(
-                      right: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.star, size: 14, color: Color(0xFF151515)),
-                            const SizedBox(width: 4),
-                            Text(
-                              ratingLabel,
-                              style: const TextStyle(
-                                color: Color(0xFF151515),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  restaurant.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: const Color(0xFFF7EBCB),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${restaurant.category} • ${restaurant.priceRange}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFFD1C19B),
-                  ),
-                ),
-                const Spacer(),
-                if (whyReasons.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: whyReasons
-                        .take(2)
-                        .map(
-                          (reason) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF23201C),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: const Color(0x335E4B29)),
-                            ),
-                            child: Text(
-                              reason,
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: const Color(0xFFF1E6C8),
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF141414),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0x335E4B29)),
                         ),
-                        child: Text(
-                          caption,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: const Color(0xFFF7EBCB),
-                            fontWeight: FontWeight.w700,
+                      Positioned(
+                        right: 10,
+                        top: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: const Color(0xFF2B2B2B)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded, size: 14, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                ratingLabel,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  restaurant.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$ratingLabel • ${restaurant.city} • ${restaurant.priceRange}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFFB8B8B8),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (whyReasons.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF232323),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0B84F),
+                    child: Text(
+                      whyReasons.first,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFEAEAEA),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF232323),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      restaurant.category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFEAEAEA),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: onTap,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFB800),
+                      foregroundColor: const Color(0xFF111111),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Icon(
-                        Icons.arrow_outward_rounded,
-                        color: Color(0xFF151515),
-                        size: 20,
-                      ),
                     ),
-                  ],
+                    child: const Text(
+                      'Book Now',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -688,7 +658,7 @@ class _HomeTrendingReelCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${restaurant.city} • ${restaurant.category}',
+                                '${restaurant.city} â€¢ ${restaurant.category}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -703,53 +673,20 @@ class _HomeTrendingReelCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF141414),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0x335E4B29)),
+                FilledButton(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFB800),
+                    foregroundColor: const Color(0xFF111111),
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              moodLabel,
-                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                color: const Color(0xFFE0B84F),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              statLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: const Color(0xFFD9CBAA),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE0B84F),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_outward_rounded,
-                          color: Color(0xFF151515),
-                          size: 18,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    restaurant.hasLiveMusic ? 'Watch Now' : moodLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],

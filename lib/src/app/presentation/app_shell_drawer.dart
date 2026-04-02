@@ -345,19 +345,26 @@ class AppShellDrawer extends ConsumerWidget {
                 );
               },
             ),
-            if (userRole == AppUserRole.owner || userRole == AppUserRole.admin)
-              _drawerTile(
-                icon: Icons.storefront_outlined,
-                title: Text(loc.translate('ownerDashboardTitle')),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const OwnerDashboardPage(),
-                    ),
-                  );
-                },
+            _drawerTile(
+              icon: Icons.storefront_outlined,
+              title: Text(loc.translate('ownerDashboardTitle')),
+              subtitle: Text(
+                userRole == AppUserRole.owner || userRole == AppUserRole.admin
+                    ? loc.translate('ownerAddRestaurantSubtitle')
+                    : loc.translate('ownerAccessDenied'),
+                style: const TextStyle(color: Color(0xFFB9BED7)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const OwnerDashboardPage(),
+                  ),
+                );
+              },
+            ),
             if (userRole == AppUserRole.admin)
               _drawerTile(
                 icon: Icons.admin_panel_settings,
